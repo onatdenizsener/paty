@@ -132,7 +132,7 @@ Yükleme 15-25 dakika sürer. Build, 10-30 dakika sonra TestFlight'ta görünür
   - apps.admob.com'da iOS uygulaması "Paty" aç, bir Ödüllü ve bir Geçiş reklam birimi oluştur.
   - Kimlikleri `app/www/ads-config.js`'e yaz ya da `PATY_ADMOB_APP_ID`, `PATY_ADMOB_REWARDED_ID`, `PATY_ADMOB_INTERSTITIAL_ID` secret'ı olarak gir. Girilene kadar Google test reklamları çıkar.
   - Gizlilik ve mesajlaşma bölümünde GDPR mesajı oluştur.
-  - app-ads.txt: `google.com, pub-9939733946730095, DIRECT, f08c47fec0942fa0` satırı App Store'daki geliştirici web sitesinin (pazarlama linki https://www.flixgamestudios.com/paty/ → alan adı flixgamestudios.com) kökünde olmalı: https://www.flixgamestudios.com/app-ads.txt
+  - app-ads.txt: `google.com, pub-9939733946730095, DIRECT, f08c47fec0942fa0` satırı App Store'daki geliştirici web sitesinin (pazarlama linki https://www.flixgamestudios.com) kökünde olmalı: https://www.flixgamestudios.com/app-ads.txt
   - AdMob > Engelleme denetimleri > İçerik: en yüksek reklam içerik derecesi **G**.
 - **GitHub Pages:** Settings > Pages > Branch: `main` / root. Gizlilik ve destek linkleri buna bağlı.
 
@@ -145,7 +145,7 @@ Yükleme 15-25 dakika sürer. Build, 10-30 dakika sonra TestFlight'ta görünür
 | KVKK Aydınlatma Metni | https://www.flixtoysofficial.com/sayfa/flix-toys-kvkk-aydinlatma-metni |
 | Hukuki bilgiler ve destek | https://www.flixtoysofficial.com/sayfa/flix-toys-legal-information-support-hukuki-bilgiler-ve-destek |
 | Destek (App Store Connect) | https://onatdenizsener.github.io/paty/destek.html |
-| Pazarlama | https://www.flixgamestudios.com/paty/ |
+| Pazarlama | https://www.flixgamestudios.com (Paty sayfası açılınca /paty/ yapılabilir) |
 
 Yaş derecesi (`asc_setup.py`, Apple'ın 4+/9+/13+/16+/18+ sistemi): reklam Evet, yarışma Seyrek (günlük görevler, rekor), ganimet kutusu / sosyal medya / sohbet / kullanıcı içeriği Hayır, diğer içerik Yok → 4+. "Paylaşılan Konum" ve "Flört ve İlişkiler" soruları 12 Ocak 2027'ye kadar App Store Connect'te Hayır olarak cevaplanmalı.
 
