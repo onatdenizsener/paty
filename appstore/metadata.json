@@ -172,27 +172,27 @@
       "priceUSD": 1.99,
       "tr": {
         "name": "Reklamsız",
-        "description": "Ara reklamları kalıcı olarak kaldırır"
+        "description": "Oyun aralarındaki reklamları kaldırır"
       },
       "en-US": {
         "name": "No Ads",
-        "description": "Removes interstitial ads for good"
+        "description": "Removes ads between activities"
       },
       "ar-SA": {
         "name": "بلا إعلانات",
-        "description": "يزيل الإعلانات البينية نهائيًا"
+        "description": "يزيل الإعلانات بين الأنشطة"
       },
       "fr-FR": {
         "name": "Sans pub",
-        "description": "Supprime les pubs pour toujours"
+        "description": "Retire les pubs entre les parties"
       },
       "de-DE": {
         "name": "Werbefrei",
-        "description": "Entfernt Zwischenwerbung dauerhaft"
+        "description": "Keine Werbung zwischen den Spielen"
       },
       "es-ES": {
         "name": "Sin anuncios",
-        "description": "Quita los anuncios para siempre"
+        "description": "Quita los anuncios entre partidas"
       }
     }
   ],
