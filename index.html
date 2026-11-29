@@ -2069,7 +2069,7 @@ function renderIAP(){
     (S.noAds?'<p class="note">Reklamsız paket aktif.</p>':'')+
     (NATIVE?'<div class="setrow"><button class="dark" data-restore="1">Satın alımları geri yükle</button></div>':'<p class="note">Web sürümü: bu bir demo, gerçek ödeme alınmaz. Uygulamada ödeme App Store üzerinden yapılır.</p>');
 }
-function openIAP(){parentGate(()=>{renderIAP();openM('mIap');});}
+function openIAP(){renderIAP();openM('mIap');} // no parental gate before purchases (owner decision); Apple's own purchase sheet asks for confirmation
 // ---- parental gate: before the gem / No Ads store and before any link that leaves the game.
 // An adult answers a multiplication written in words and then holds the button for 3 seconds (App Store style).
 const NUMW=['','bir','iki','üç','dört','beş','altı','yedi','sekiz','dokuz'];
