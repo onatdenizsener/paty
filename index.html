@@ -16,15 +16,15 @@ html,body{background:#12131f;color:var(--white);font-family:'Pixelify Sans',mono
    body is exactly one screen tall; #app is a column whose room canvas shrinks (kept 4:3, sized by fitRoom() in game.js);
    the dialogue box and the pet panel have fixed heights and scroll inside; the bottom rows always sit above the home indicator. */
 :root{--sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);--sal:env(safe-area-inset-left,0px);--sar:env(safe-area-inset-right,0px);
-  --gap:8px;--talkH:clamp(74px,11.5vh,104px);--panelH:clamp(150px,21vh,190px)}
-@supports (height:100dvh){:root{--talkH:clamp(74px,11.5dvh,104px);--panelH:clamp(150px,21dvh,190px)}}
+  --gap:8px;--talkH:clamp(64px,9vh,92px);--panelH:clamp(140px,18vh,176px)}
+@supports (height:100dvh){:root{--talkH:clamp(64px,9dvh,92px);--panelH:clamp(140px,18dvh,176px)}}
 body{height:100vh;height:-webkit-fill-available;height:100dvh;overflow:hidden;overscroll-behavior:none;display:flex;justify-content:center;
-  padding:calc(6px + var(--sat)) calc(8px + var(--sar)) calc(max(8px,var(--sab)) + 4px) calc(8px + var(--sal));background-image:radial-gradient(#1e2033 1px,transparent 1px);background-size:6px 6px}
+  padding:calc(6px + var(--sat)) calc(4px + var(--sar)) calc(max(8px,var(--sab)) + 4px) calc(4px + var(--sal));background-image:radial-gradient(#1e2033 1px,transparent 1px);background-size:6px 6px}
 #app{width:100%;max-width:480px;height:100%;min-height:0;display:flex;flex-direction:column;justify-content:center;gap:var(--gap)}
 #app>*{flex:none}
 img,canvas{image-rendering:pixelated}
 
-.device{position:relative;background:var(--plum);border:4px solid var(--ink);border-radius:16px 16px 34px 16px;padding:8px 10px 10px;
+.device{position:relative;background:var(--plum);border:3px solid var(--ink);border-radius:14px 14px 28px 14px;padding:6px 5px 8px;
   box-shadow:inset -6px -6px 0 #3e1a3e,inset 4px 4px 0 #7a3a7a,0 6px 0 #0b0c14}
 .top{display:flex;align-items:center;gap:6px;margin-bottom:6px}
 .lvl{display:flex;align-items:center;gap:5px;background:var(--ink);border:2px solid #000;border-radius:4px;padding:3px 7px;flex:1;min-width:0}
@@ -35,7 +35,7 @@ img,canvas{image-rendering:pixelated}
 .chip{background:var(--ink);border:2px solid #000;padding:3px 7px;border-radius:4px;display:flex;align-items:center;gap:4px;white-space:nowrap;font-size:14px}
 .chip img{width:14px;height:14px}
 
-.screen{position:relative;border:4px solid var(--ink);border-radius:6px;overflow:hidden;background:#000;margin:0 auto;width:max-content;max-width:100%}
+.screen{position:relative;border:3px solid var(--ink);border-radius:6px;overflow:hidden;background:#000;margin:0 auto;width:max-content;max-width:100%}
 #room{display:block;width:100%;aspect-ratio:4/3;cursor:pointer;touch-action:manipulation}
 .scan{pointer-events:none;position:absolute;inset:0;background:repeating-linear-gradient(to bottom,transparent 0,transparent 2px,rgba(0,0,0,.1) 3px)}
 .toast{position:absolute;left:50%;top:8px;transform:translateX(-50%);background:var(--ink);color:var(--yellow);border:2px solid var(--yellow);
@@ -91,6 +91,7 @@ img,canvas{image-rendering:pixelated}
 .pbond{display:flex;align-items:center;gap:6px;font-size:12px}
 .pbond img{width:13px;height:12px;flex:none}.pbond span{flex:none}
 .pbond .b{flex:1;height:7px;background:var(--ink);border:1px solid #000}.pbond .b i{display:block;height:100%;background:#f29bb2}
+@media (max-height:900px){.pbond{display:none}}
 @media (max-height:700px){.pinfo{display:none}}
 .pextra button{flex:1 1 0;min-width:0;flex-direction:row;justify-content:center;font-size:12px;line-height:1.1;padding:4px 4px;box-shadow:0 3px 0 var(--ink)}
 .pextra button img{width:14px;height:14px}
@@ -2512,9 +2513,9 @@ const appEl=document.getElementById('app'),screenEl=document.querySelector('.scr
 function fitRoom(){
   const kids=[...appEl.children],gap=parseFloat(getComputedStyle(appEl).rowGap)||0;
   const cur=cv.getBoundingClientRect().height,used=kids.reduce((a,e)=>a+e.getBoundingClientRect().height,0)+gap*(kids.length-1);
-  const avH=appEl.clientHeight-(used-cur),avW=screenEl.parentElement.clientWidth-8;
+  const avH=appEl.clientHeight-(used-cur),avW=screenEl.parentElement.clientWidth-6;
   let h=Math.max(96,Math.min(avH-8,avW*3/4)),w=h*4/3;
-  const dpr=window.devicePixelRatio||1,k=w*dpr/160,ki=Math.floor(k);if(ki>=2&&ki/k>.9)w=ki*160/dpr; // whole device pixels per game pixel when cheap
+  const dpr=window.devicePixelRatio||1,k=w*dpr/160,ki=Math.floor(k);if(ki>=2&&ki/k>.985)w=ki*160/dpr; // whole device pixels per game pixel when cheap
   w=Math.floor(w);if(Math.abs(w-cv.getBoundingClientRect().width)>.5){cv.style.width=w+'px';cv.style.height=(w*3/4)+'px';}
 }
 window.addEventListener('resize',fitRoom);window.addEventListener('orientationchange',()=>setTimeout(fitRoom,200));
