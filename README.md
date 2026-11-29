@@ -16,11 +16,11 @@ Retro piksel evcil hayvan oyunu (Flix Toys). Oyuncu barınaktan ilk kedisini ya 
 | `app/www/ads.js` | AdMob servisi (Flix oyunlarındaki son, düzeltilmiş sürüm) |
 | `app/www/native-bridge.js` | App Store satın almaları, geri yükleme, titreşim, yerel bildirimler |
 | `app/www/flix-privacy.js` | Ayarlar'daki "Gizlilik Seçenekleri" düğmesi (AB/İngiltere/İsviçre) |
-| `app/tools/ios_setup.py` | iOS projesini hazırlar: dikey, yalnızca iPhone, ikon, AdMob kimliği, ATT metni, SKAdNetwork |
-| `app/tools/ads_audit.py` | Her TestFlight çalıştırmasında hangi reklamların GERÇEK, hangilerinin TEST olduğunu yazar |
+| `app/tools/ios_setup.py` | iOS projesini hazırlar: dikey, yalnızca iPhone, ikon, AdMob kimliği, 6 dilde ATT metni (`<dil>.lproj/InfoPlist.strings`), Google'ın SKAdNetwork listesi, `PrivacyInfo.xcprivacy` |
+| `app/tools/ads_audit.py` | Her build'de Actions özetine GEÇTİ / UYARI / KALDI tablosu yazar: gerçek/test reklam kimlikleri ve aşağıdaki derslerin her biri. KALDI varsa build durur |
 | `app/tools/asc_setup.py` | App Store Connect'i `appstore/metadata.json`'dan doldurur |
 | `appstore/` | Mağaza metinleri (6 dil), 6,9" ekran görüntüleri (6 dil), IAP inceleme görseli |
-| `gizlilik.html`, `destek.html` | Gizlilik politikası ve destek sayfası (GitHub Pages) |
+| `gizlilik.html`, `destek.html` | Paty gizlilik özeti (bağlayıcı metin: Flix Toys Gizlilik Politikası) ve destek sayfası, 6 dilde (GitHub Pages) |
 
 Derleme: `python3 src/build.py` → `index.html`. Uygulama için `cd app && npm ci && npm run build`.
 
@@ -41,13 +41,16 @@ Derleme: `python3 src/build.py` → `index.html`. Uygulama için `cd app && npm 
 - **addListener:** `Promise.resolve(addListener(...))` kullanılıyor. Eskiden yüklenen reklam gösterilemiyordu.
 - **AdMob sürümü:** Eklenti `8.3.0`'a sabit. 8.4.0, CocoaPods'ta olmayan bir bağımlılık istiyor ve TestFlight derlemesini kırıyor.
 - **Kimlikler:** Boş ya da biçimi yanlış AdMob kimliği uygulamayı çökertmez, test kimliğine düşer. `ads_audit.py` her çalıştırmada uyarır.
+- **Kitle:** Paty genel kitleye yöneliktir, özellikle çocuklara değil (Flix Toys politikası). Reklamlar Google'ın **G** içerik sınırıyla istenir (`maxAdContentRating: 'General'`); çocuk etiketleri (TFCD/TFUA) kapalı.
+- **ATT metni** 6 dilde, **SKAdNetwork** listesi Google'ın güncel listesi (50+1 kimlik, 30 Ocak 2026).
 - **Ödüllü reklam:** Ödül yalnızca AdMob'un ödül sinyalinden sonra verilir.
 - **Ara reklam:** Mini oyundan ya da aramadan sonra çıkar. Eğitimde hiç çıkmaz, 3 dakikada en fazla 1 kez gösterilir, ödüllü reklamdan sonraki 1 dakika içinde gösterilmez, "Reklamsız" alındıysa hiç çıkmaz. Banner yok.
 
 **iOS ve TestFlight**
+- **Xcode 27 / iOS 27 SDK** (Nisan 2027'den itibaren yükleme için zorunlu). İş akışları GitHub'ın `xcode-27` görüntüsünde çalışır, en yeni kararlı `Xcode_27*.app`'i seçer, yoksa ya da SDK 27 değilse durur; arşivdeki `DTSDKName` log'a yazılır.
 - Yalnızca iPhone (`TARGETED_DEVICE_FAMILY = 1` doğrulanıyor). Kick Up, iPad yüzünden Guideline 4 reddi almıştı.
 - Arşiv imzasız alınıyor, imza dışa aktarırken atılıyor (sertifika sınırı sorunu).
-- Build numarası düz: 1, 2, 3…
+- Build numarası düz: 1, 2, 3… (iş akışının çalıştırma sayısı; Mac'ten `ios.sh yukle` için `BUILD_NUMBER` elle verilir).
 - `ITSAppUsesNonExemptEncryption = NO` olduğu için her yüklemede şifreleme sorusu gelmiyor.
 
 **İnceleme**
@@ -119,17 +122,32 @@ Yükleme 15-25 dakika sürer. Build, 10-30 dakika sonra TestFlight'ta görünür
   - **Ürün Etkileşimi:** Üçüncü taraf reklam + Analiz; izleme: Hayır
   - **Reklam Verileri:** Üçüncü taraf reklam; izleme: Hayır
   - **Kaba Konum:** Üçüncü taraf reklam; izleme: Hayır
-  - **Çökme Verileri ve Performans Verileri:** Uygulama işlevselliği; izleme: Hayır
+  - **Çökme Verileri:** Uygulama işlevselliği + Analiz; izleme: Hayır
+  - **Performans Verileri:** Üçüncü taraf reklam + Analiz (Google'ın açıklamasına göre reklam göstermek için de kullanılıyor); izleme: Hayır
   - **Satın Alımlar:** toplanmıyor. Ödemeyi Apple işliyor, oyun yalnızca cihazda tutuyor.
-  - Gizlilik politikası: https://onatdenizsener.github.io/paty/gizlilik.html
+  - Gizlilik politikası: https://www.flixtoysofficial.com/sayfa/flix-toys-privacy-policy (tüm Flix oyunlarıyla aynı; Paty özeti `gizlilik.html`)
 - **Anlaşmalar:** "Ücretli Uygulamalar" anlaşması imzalı olmalı. İmzalı değilse satın almalar TestFlight'ta bile çalışmaz.
 - **Sürüme IAP ekleme:** İlk sürümde, sürüm sayfasındaki "Uygulama İçi Satın Almalar ve Abonelikler" bölümünden 4 ürünü ekle, sonra İncelemeye Gönder.
 - **AdMob:**
   - apps.admob.com'da iOS uygulaması "Paty" aç, bir Ödüllü ve bir Geçiş reklam birimi oluştur.
   - Kimlikleri `app/www/ads-config.js`'e yaz ya da `PATY_ADMOB_APP_ID`, `PATY_ADMOB_REWARDED_ID`, `PATY_ADMOB_INTERSTITIAL_ID` secret'ı olarak gir. Girilene kadar Google test reklamları çıkar.
   - Gizlilik ve mesajlaşma bölümünde GDPR mesajı oluştur.
-  - app-ads.txt dosyası flixgamestudios.com / flixtoysofficial.com kökünde olmalı.
+  - app-ads.txt: `google.com, pub-9939733946730095, DIRECT, f08c47fec0942fa0` satırı App Store'daki geliştirici web sitesinin (pazarlama linki https://www.flixgamestudios.com) kökünde olmalı: https://www.flixgamestudios.com/app-ads.txt
+  - AdMob > Engelleme denetimleri > İçerik: en yüksek reklam içerik derecesi **G**.
 - **GitHub Pages:** Settings > Pages > Branch: `main` / root. Gizlilik ve destek linkleri buna bağlı.
+
+## Yasal linkler (Flix Toys ortak sayfaları)
+| | URL |
+|---|---|
+| Gizlilik Politikası (App Store Connect) | https://www.flixtoysofficial.com/sayfa/flix-toys-privacy-policy |
+| Kullanım Şartları (Paty) | https://www.flixtoysofficial.com/sayfa/paty-terms-of-service-kullanim-sartlari |
+| EULA | https://www.flixtoysofficial.com/sayfa/flix-toys-end-user-license-agreement-eula (App Store Connect'teki "Lisans Sözleşmesi" Apple Standart EULA olarak kalır; linkler açıklamanın sonunda) |
+| KVKK Aydınlatma Metni | https://www.flixtoysofficial.com/sayfa/flix-toys-kvkk-aydinlatma-metni |
+| Hukuki bilgiler ve destek | https://www.flixtoysofficial.com/sayfa/flix-toys-legal-information-support-hukuki-bilgiler-ve-destek |
+| Destek (App Store Connect) | https://onatdenizsener.github.io/paty/destek.html |
+| Pazarlama | https://www.flixgamestudios.com (Paty sayfası açılınca /paty/ yapılabilir) |
+
+Yaş derecesi (`asc_setup.py`, Apple'ın 4+/9+/13+/16+/18+ sistemi): reklam Evet, yarışma Seyrek (günlük görevler, rekor), ganimet kutusu / sosyal medya / sohbet / kullanıcı içeriği Hayır, diğer içerik Yok → 4+. "Paylaşılan Konum" ve "Flört ve İlişkiler" soruları 12 Ocak 2027'ye kadar App Store Connect'te Hayır olarak cevaplanmalı.
 
 ## Diller
 Oyun Türkçe (varsayılan), İngilizce, Arapça (sağdan sola), Fransızca, Almanca ve İspanyolca. Dil açılış ekranından ya da Ayarlar > Dil / Language'den seçilir.

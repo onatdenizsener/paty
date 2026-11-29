@@ -132,21 +132,52 @@ def app_info(app):
             else: post('/v1/appInfoLocalizations', {'data': {'type': 'appInfoLocalizations', 'attributes': dict(attrs, locale=loc), 'relationships': {'appInfo': {'data': {'type': 'appInfos', 'id': iid}}}}})
             note('Ad ve alt başlık', '%s: %s / %s' % (loc, v['name'], v['subtitle']))
         except ApiError as e: warn('Ad ve alt başlık %s' % loc, '%s (ad başka bir uygulamada kullanılıyorsa metadata.json içinde değiştir)' % e)
-    # Age rating 4+: every content question "none"/"no". Questions Apple adds later are answered the same way, except
-    # the ones about ads (the game shows ads) which are answered "yes".
+    # Age rating (Apple's 2025+ system: 4+ / 9+ / 13+ / 16+ / 18+). Every answer is written explicitly, matching what
+    # Paty really contains, so the result is 4+:
+    #   advertising yes (AdMob; Apple lists Advertising under 4+), contests INFREQUENT (daily tasks and a mini-game high
+    #   score = "achievement of personal goals", still 4+), no loot boxes (the shelter refresh is paid with gold, which
+    #   cannot be bought; exotic pets are bought directly with gems, nothing random for real money), no social media,
+    #   no chat, no user content, no web access, no gambling, no violence / fear / mature themes.
+    # Fields Apple adds later (e.g. Shared Location, Dating and Relationships from Nov 2026) are answered "no"/"NONE"
+    # when their type is clear from the current value; otherwise they are listed as a manual step instead of guessing.
     try:
         ar = get('/v1/appInfos/%s/ageRatingDeclaration' % iid)['data']
-        BOOLS = {'gambling', 'unrestrictedWebAccess', 'lootBox', 'advertising', 'messagingAndChat', 'parentalControls', 'ageAssurance',
-                 'userGeneratedContent', 'healthOrWellnessTopics', 'seventeenPlus'}
-        SKIP = {'kidsAgeBand', 'ageRatingOverride', 'ageRatingOverrideV2', 'koreaAgeRatingOverride', 'developerAgeRatingInfoUrl'}
-        attrs = {}
+        KNOWN = {
+            'advertising': True, 'gambling': False, 'lootBox': False, 'unrestrictedWebAccess': False, 'messagingAndChat': False,
+            'userGeneratedContent': False, 'parentalControls': False, 'ageAssurance': False, 'healthOrWellnessTopics': False,
+            'socialMedia': False, 'socialMediaAgeRestricted': False,
+            'contests': 'INFREQUENT', 'gamblingSimulated': 'NONE', 'alcoholTobaccoOrDrugUseOrReferences': 'NONE',
+            'gunsOrOtherWeapons': 'NONE', 'medicalOrTreatmentInformation': 'NONE', 'profanityOrCrudeHumor': 'NONE',
+            'sexualContentGraphicAndNudity': 'NONE', 'sexualContentOrNudity': 'NONE', 'horrorOrFearThemes': 'NONE',
+            'matureOrSuggestiveThemes': 'NONE', 'violenceCartoonOrFantasy': 'NONE', 'violenceRealistic': 'NONE',
+            'violenceRealisticProlongedGraphicOrSadistic': 'NONE',
+        }
+        # never written: Made for Kids band (Paty is not in the Kids category), overrides, Korea/GRAC data, deprecated fields
+        SKIP = {'kidsAgeBand', 'ageRatingOverride', 'ageRatingOverrideV2', 'koreaAgeRatingOverride', 'gracRatingClassificationNumber',
+                'developerAgeRatingInfoUrl', 'seventeenPlus'}
+        LEVELS = {'NONE', 'INFREQUENT', 'FREQUENT', 'INFREQUENT_OR_MILD', 'FREQUENT_OR_INTENSE'}
+        attrs, unknown = {}, []
         for k, v in ar['attributes'].items():
             if k in SKIP: continue
-            if k in BOOLS or isinstance(v, bool): attrs[k] = (k == 'advertising')   # the game shows ads; everything else: no
-            else: attrs[k] = 'NONE'
-        patch('/v1/ageRatingDeclarations/%s' % ar['id'], {'data': {'type': 'ageRatingDeclarations', 'id': ar['id'], 'attributes': attrs}})
-        note('Yaş derecesi', '4+ (şiddet, korku, kumar vb. hepsi Yok; reklam: Evet)')
-    except ApiError as e: warn('Yaş derecesi', '%s (App Store Connect > Uygulama Bilgileri > Yaş Derecesi elle doldurulmalı)' % e); MANUAL.append('Yaş derecesi anketi (hepsi "Yok", reklam "Evet")')
+            if k in KNOWN: attrs[k] = KNOWN[k]
+            elif isinstance(v, bool): attrs[k] = False
+            elif v in LEVELS: attrs[k] = 'NONE'
+            else: unknown.append(k)
+        for k, v in KNOWN.items():
+            if k not in ar['attributes']: attrs[k] = v   # writable even when the GET leaves it out
+        try:
+            patch('/v1/ageRatingDeclarations/%s' % ar['id'], {'data': {'type': 'ageRatingDeclarations', 'id': ar['id'], 'attributes': attrs}})
+        except ApiError as e:
+            # an attribute this API version does not know: retry with only the ones the GET returned
+            if '409' not in str(e) and '400' not in str(e): raise
+            attrs = {k: v for k, v in attrs.items() if k in ar['attributes']}
+            patch('/v1/ageRatingDeclarations/%s' % ar['id'], {'data': {'type': 'ageRatingDeclarations', 'id': ar['id'], 'attributes': attrs}})
+        note('Yaş derecesi', '4+ hedefi: reklam Evet, yarışma Seyrek, ganimet kutusu / sosyal medya / sohbet Hayır, diğer içerik Yok')
+        if unknown:
+            warn('Yaş derecesi', 'Bilinmeyen yeni sorular: %s. App Store Connect > Uygulama Bilgileri > Yaş Derecesi\'nden elle cevapla (Paty için hepsi Hayır/Yok).' % ', '.join(unknown))
+            MANUAL.append('Yaş derecesi: yeni sorular (%s) elle "Hayır"' % ', '.join(unknown))
+        MANUAL.append('Yaş derecesi: App Store Connect\'te hesaplanan derecenin 4+ olduğunu kontrol et; "Paylaşılan Konum" ve "Flört ve İlişkiler" (12 Ocak 2027\'ye kadar zorunlu) Hayır olmalı')
+    except ApiError as e: warn('Yaş derecesi', '%s (App Store Connect > Uygulama Bilgileri > Yaş Derecesi elle doldurulmalı)' % e); MANUAL.append('Yaş derecesi anketi (reklam Evet, yarışma Seyrek, diğerleri Hayır/Yok)')
 
 
 def editable_version(app):

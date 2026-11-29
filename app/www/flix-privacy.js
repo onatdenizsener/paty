@@ -9,7 +9,7 @@
   var MARK = 'data-flixprivacy';
   function required() { var A = window.FlixAds; return !!(A && A.privacyOptionsRequired && A.privacyOptionsRequired()); }
   // follows the game's language (<html lang>, set by the game on every language change)
-  var LABELS = { tr: 'Gizlilik Seçenekleri', en: 'Privacy Options', es: 'Opciones de privacidad', zh: '隐私选项' };
+  var LABELS = { tr: 'Gizlilik Seçenekleri', en: 'Privacy Options', ar: 'خيارات الخصوصية', fr: 'Options de confidentialité', de: 'Datenschutzoptionen', es: 'Opciones de privacidad' };
   function label() {
     var l = (document.documentElement.lang || 'tr').toLowerCase().slice(0, 2);
     return LABELS[l] || LABELS.en;

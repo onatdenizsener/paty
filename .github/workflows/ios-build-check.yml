@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 jobs:
   build:
-    runs-on: macos-latest
+    runs-on: xcode-27
     timeout-minutes: 60
     strategy:
       fail-fast: false
@@ -22,20 +22,36 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Use the newest stable Xcode
+      # Owner rule: every Flix app is built with Xcode 27 / the iOS 27 SDK (Apple requires it for uploads from April 2027).
+      # GitHub ships Xcode 27 only on the arm64 "xcode-27" image (macos-26/macos-latest stop at Xcode 26.x). Picks the
+      # newest STABLE Xcode_27*.app (no beta, no release candidate) and fails loudly instead of using an older SDK.
+      - name: Select Xcode 27 (iOS 27 SDK)
         run: |
-          X=$(ls -d /Applications/Xcode_*.app | grep -vi beta | sort -V | tail -1)
-          sudo xcode-select -s "$X"
+          set -euo pipefail
+          X=$(ls -d /Applications/Xcode_27*.app 2>/dev/null | grep -viE 'beta|release_candidate|_rc' | sort -V | tail -1 || true)
+          if [ -z "$X" ]; then
+            echo "::error title=Xcode 27::No stable Xcode 27 on this runner (found: $(ls -d /Applications/Xcode*.app 2>/dev/null | xargs -n1 basename | tr '\n' ' ')). Refusing to build with an older SDK."
+            exit 1
+          fi
+          sudo xcode-select -s "$X/Contents/Developer"
           xcodebuild -version
+          SDK=$(xcrun --sdk iphoneos --show-sdk-version)
+          case "$SDK" in 27.*) ;; *) echo "::error title=Xcode 27::iOS SDK is $SDK, not 27.x ($X)"; exit 1 ;; esac
+          echo "::notice title=Xcode::$(basename "$X"): $(xcodebuild -version | head -1), iOS SDK $SDK"
+        working-directory: .
       - run: npm ci
       - name: Build the game (src/ -> index.html -> app/www, minified)
         run: python3 ../src/build.py && npm run build
       - name: Create the iOS project
         run: npx cap add ios --packagemanager CocoaPods
-      - run: python3 tools/ios_setup.py
+      - name: Configure the iOS project and run the ad / release checks
+        run: python3 tools/ios_setup.py && python3 tools/ads_audit.py
       - name: Build (unsigned, device)
         run: |
           set -o pipefail
           xcodebuild -workspace ios/App/App.xcworkspace -scheme App -configuration Release \
             -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/dd" \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build | tail -n 60
+          APP=$(ls -d "$RUNNER_TEMP"/dd/Build/Products/Release-iphoneos/*.app | head -1)
+          SDKN=$(/usr/libexec/PlistBuddy -c 'Print :DTSDKName' "$APP/Info.plist")
+          case "$SDKN" in iphoneos27.*) echo "::notice title=SDK::Built with $SDKN" ;; *) echo "::error title=SDK::Built with $SDKN, not the iOS 27 SDK"; exit 1 ;; esac

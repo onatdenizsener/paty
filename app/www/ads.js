@@ -56,7 +56,7 @@
   async function showPrivacyOptions() {
     const could = canRequest;
     try { await A.showPrivacyOptionsForm(); } catch (e) { console.warn('privacy options', e && e.message); }
-    try { consentInfo(await A.requestConsentInfo()); } catch (e) {}
+    try { consentInfo(await A.requestConsentInfo({tagForUnderAgeOfConsent: CFG.tagForUnderAgeOfConsent === true})); } catch (e) {}
     announcePrivacy();
     if (started && canRequest && !could) { load('rewarded'); if (CFG.interstitial !== false) load('inter'); syncBanner(); }
     if (!canRequest) hideBanner();
@@ -94,14 +94,20 @@
     // (EU / UK / CH only) comes FIRST, then Apple's "Allow tracking?" question, then AdMob starts. Asking Google's
     // tracking question after the player already chose "Ask App Not to Track" read as asking twice.
     try {
-      let c = await A.requestConsentInfo();
+      let c = await A.requestConsentInfo({tagForUnderAgeOfConsent: CFG.tagForUnderAgeOfConsent === true});
       if (c && c.isConsentFormAvailable && c.status === 'REQUIRED') { if (ios) await whenActive(); c = await A.showConsentForm(); }
       consentInfo(c);
     } catch (e) {}
     if (ios && CFG.requestTracking) await askTracking();
     announcePrivacy();
     try {
-      await A.initialize({initializeForTesting: units.rewarded.isTesting || units.inter.isTesting || (CFG.testDevices || []).length > 0, testingDevices: CFG.testDevices || []});
+      await A.initialize({
+        initializeForTesting: units.rewarded.isTesting || units.inter.isTesting || (CFG.testDevices || []).length > 0,
+        testingDevices: CFG.testDevices || [],
+        maxAdContentRating: CFG.maxAdContentRating || 'General',   // family-safe ads only (ads-config.js)
+        tagForChildDirectedTreatment: CFG.tagForChildDirectedTreatment === true,
+        tagForUnderAgeOfConsent: CFG.tagForUnderAgeOfConsent === true
+      });
     } catch (e) { console.warn('admob init', e); return; }
     started = true;
     if (!canRequest) return;

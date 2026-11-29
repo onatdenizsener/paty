@@ -26,7 +26,11 @@ prepare() {
 upload() {
   local version="${1:-1.0}"
   : "${APPLE_TEAM_ID:?APPLE_TEAM_ID eksik. Örnek: export APPLE_TEAM_ID=ABCDE12345 (developer.apple.com > Membership)}"
-  export APP_VERSION="$version" BUILD_NUMBER="${BUILD_NUMBER:-$(date +%y%m%d%H%M)}"
+  # Build numbers are plain 1, 2, 3... (the TestFlight workflow uses its run number). A date-style number from a Mac
+  # upload would be higher than every later CI build and block them, so it must be given explicitly.
+  : "${BUILD_NUMBER:?BUILD_NUMBER eksik. App Store Connect > TestFlight içindeki en yüksek build numarasından büyük düz bir sayı ver: BUILD_NUMBER=12 ./ios.sh yukle 1.0}"
+  case "$(xcrun --sdk iphoneos --show-sdk-version 2>/dev/null)" in 27.*) ;; *) echo "Xcode 27 (iOS 27 SDK) gerekli. Seçili: $(xcodebuild -version | head -1). 'sudo xcode-select -s /Applications/Xcode_27.app'"; exit 1 ;; esac
+  export APP_VERSION="$version" BUILD_NUMBER
   prepare
   local auth=() out="build/testflight"
   if [ -n "${ASC_KEY_ID:-}" ]; then

@@ -26,10 +26,22 @@
   let store = null; const pending = {}; const waiting = []; const deferred = new Set();
   function isCancel(e) { const C = window.CdvPurchase && window.CdvPurchase.ErrorCode; return !!e && e.code === ((C && C.PAYMENT_CANCELLED) || 6777006); }
   function settle(id, ok) { if (pending[id]) { pending[id](ok); delete pending[id]; } }
+  // Returns false (the transaction stays unfinished and waits for flush()) while the game cannot take it yet:
+  // no __flixGrant, or __flixGrant answered false. Anything else counts as delivered and saved.
   function deliver(t) {
     const grant = window.__flixGrant; if (!grant) return false;
-    for (const p of t.products) { deferred.delete(p.id); grant(p.id, t.transactionId || null); settle(p.id, true); }
+    for (const p of t.products) if (grant(p.id, t.transactionId || null) === false) return false;
+    for (const p of t.products) { deferred.delete(p.id); settle(p.id, true); }
     return true;
+  }
+  // Ask to Buy: a product stays "waiting for approval" only while the store still has its pending transaction.
+  // When the parent declines, StoreKit drops it and the player can try again (before, buy() kept answering 'pending').
+  function syncDeferred() {
+    if (!store || !deferred.size) return;
+    const still = new Set();
+    for (const r of store.localReceipts || []) for (const t of r.transactions || [])
+      if (t.state === 'pending' || t.isPending) for (const p of t.products || []) still.add(p.id);
+    for (const id of [...deferred]) if (!still.has(id)) deferred.delete(id);
   }
   let priceTimer = 0;
   const synced = new Set();
@@ -61,8 +73,13 @@
       .pending(t => { for (const p of t.products) { deferred.add(p.id); settle(p.id, 'pending'); } })
       .verified(r => r.finish())
       .productUpdated(() => { clearTimeout(priceTimer); priceTimer = setTimeout(() => window.dispatchEvent(new Event('flixprices')), 300); syncOwned(); })
-      .receiptUpdated(syncOwned);
-    S.error(e => { console.warn('store error', e); for (const id in pending) settle(id, isCancel(e) ? 'cancelled' : false); });
+      .receiptUpdated(() => { syncOwned(); syncDeferred(); });
+    // An error that names a product only ends that product's purchase; any other error ends all open ones.
+    S.error(e => {
+      console.warn('store error', e);
+      const ids = e && e.productId && pending[e.productId] ? [e.productId] : Object.keys(pending);
+      for (const id of ids) settle(id, isCancel(e) ? 'cancelled' : false);
+    });
     S.initialize([platform]);
     store = S;
   }
