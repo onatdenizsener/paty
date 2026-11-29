@@ -1224,6 +1224,17 @@ function sbar(ic,label,v){const c=v>60?'#a7f070':v>30?'#ffcd75':'#e85a72',n=Math
 function petLabel(q,al){const st=q.state==='lost'?'kayıp':q.state==='gone'?'gitti':q.sick?'hasta':al?(q.hunger<25?'aç':'mutsuz'):'';return q.name+', '+tr(SP[q.kind].n)+(st?', '+tr(st):'');}
 const pimg={};function pIcon(p,z){const coat=p.kind==='chameleon'?chamCoat(p):p.coat;const k=p.id+(z?'z':'')+(coat&&coat.B||'');if(!pimg[k]){const s=petSpr(p,z?'Z':'A');pimg[k]=url(s.rows,s.map,4);}return pimg[k];}
 const fmtH=m=>{m=Math.max(0,m);const h=Math.floor(m/60),mm=Math.floor(m%60);return h>0?`${h} sa ${mm} dk`:`${mm} dk`;};
+// What the pet needs right now + bond progress, so the panel tells the player what to do next.
+function petHint(p){
+  if(p.sick)return 'Hasta görünüyor. İlaç ver.';
+  if(p.state==='sleep')return 'Uyuyor. Uyanınca oynamak isteyecek.';
+  const n=[[p.hunger,'Karnı acıktı. Besle\'ye bas.'],[p.clean,'Biraz kirlendi. Yıka\'ya bas.'],[p.happy,'Canı sıkılıyor. Oyna\'ya bas.'],[p.energy,'Uykusu geldi. Uyut\'a bas.']].sort((a,b)=>a[0]-b[0])[0];
+  return n[0]<50?n[1]:'Her şey yolunda! Sev ya da birlikte oyna.';
+}
+function petInfo(p){
+  const bl=bondLv(p),lo=BOND_T[Math.min(bl,BOND_T.length-1)]||0,hi=BOND_T[bl+1],pc=hi==null?100:Math.max(0,Math.min(100,Math.round((p.bxp-lo)/(hi-lo)*100)));
+  return `<div class="pinfo"><div class="phint">${petHint(p)}</div><div class="pbond" title="${tr('Bağ')}"><img src="${IC.heart}" alt=""><span>${tr('Bağ')}</span><div class="b" role="progressbar" aria-label="${tr('Bağ')}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pc}"><i style="width:${pc}%"></i></div></div></div>`;
+}
 function renderPanel(){
   const p=sel(),many=S.pets.length>4;
   const chips=`<div class="chips ${many?'':'one'}" role="group" aria-label="${tr('Dostlar')}" data-noi18n>`+S.pets.map(q=>{const al=q.state==='lost'||(alive(q)&&(q.hunger<25||q.happy<25||q.sick));
@@ -1241,6 +1252,8 @@ function renderPanel(){
     else{
       const lab=hab(p)==='tank'?'Su temizliği':hab(p)==='terra'?'Teraryum':hab(p)==='cage'?'Kafes temizliği':'Temizlik';
       top+=`<div class="stats">${sbar('bowl','Tokluk',p.hunger)}${sbar('heart','Mutluluk',p.happy)}${sbar('drop',lab,p.clean)}${sbar('zzz','Enerji',p.energy)}</div>`;
+      top+=petInfo(p);
+      if(hab(p)!=='tank')ex+=`<button data-x="cuddle" class="c2"><img src="${IC.heart}" alt="">Sev</button>`;
       if(p.sick)ex+=`<button data-x="med" class="c4"><img src="${IC.pill}" alt="">İlaç ver (${S.meds})</button>`;
       if(S.treats>0)ex+=`<button data-x="treat" class="c2"><img src="${IC.treat}" alt="">Ödül ver (${S.treats})</button>`;
       if(hab(p)==='floor')openRooms().filter(r=>r!==p.room).forEach(r=>{ex+=`<button data-x="move" data-to="${r}" class="c3">${ROOM_TO[r]}</button>`;});
@@ -1257,6 +1270,7 @@ panel.addEventListener('pointerdown',e=>{
   if(x==='opts'){openPetOpts(p);return;}
   if(x==='reclaim'&&p.state==='lost'){comeHome(p,'reclaim');S.view='salon';say(`${p.name} evine geri döndü! Seni çok özlemiş.`,{urgent:true});jingle([523,659,784]);}
   if(x==='med'){if(S.meds<=0){say('İlacımız yok. Mağazadan ilaç alabilirsin.',{urgent:true});return;}if(pending(p,'med'))return;S.meds--;flixDo('med',p);}
+  if(x==='cuddle'){wake(p);petIt(p);}
   if(x==='treat'){S.treats--;wake(p);if(hab(p)==='floor'){p.state='treat';p.timer=1.8;}p.hunger=clamp(p.hunger+10);p.happy=clamp(p.happy+15*tm(p,'foodJoy'));puffAt(p,'heart',2);jingle([784,988]);addXP(2);bond(p,4);}
   if(x==='move'){const to=b.dataset.to;if(!to||!roomOpen(to))return;wake(p);toRoom(p,to,()=>{p.state='idle';p.timer=2;});S.view=to;}
   if(x==='bond'){const bl=bondLv(p),nx=BOND_T[bl];
@@ -1326,7 +1340,16 @@ function neighbourGift(){const all=Object.keys(SP).flatMap(k=>albumList(k).map(e
   if(!pool.length){S.gems=(S.gems||0)+1;say('Albümün tamam! Komşun hediyen için çok sevindi ve sana 1 elmas verdi.');return;}
   const e=rnd(pool);S.album[e.key]=1;S.albumNew=true;say(tr('Komşun hediyen için çok sevindi ve albümüne yeni bir çıkartma verdi:')+' '+tr(e.n)+'!',{raw:true});}
 function renderShop(){
-  const L=document.getElementById('shopList');let h='<h3>Mama ve bakım</h3>';
+  const L=document.getElementById('shopList');
+  // balance stays visible while scrolling; free coins and gem packs come first
+  let h=`<div class="shopbal" data-noi18n><span><img src="${IC.coin}" alt=""> <b>${S.coins}</b> <small>${tr('altın')}</small></span><span><img src="${IC.gem}" alt=""> <b>${S.gems||0}</b> <small>${tr('elmas')}</small></span></div>`;
+  // free coins and real-money purchases are separate sections ("Reklamsız" is paid, so it is never under a "free" header)
+  h+='<h3>Ücretsiz altın</h3>';
+  h+=shopItem(IC.tv,'Reklam izle',`+30 altın. Bugün ${5-S.ads}/5 hakkın kaldı.`,0,'ad',S.ads>=5,'İzle');
+  h+='<h3>Satın alımlar</h3>';
+  h+=shopItem(IC.gem,'Elmas paketleri',`Elmasın: ${S.gems||0}`,0,'iap',false,'Gör');
+  if(!S.noAds)h+=shopItem(IC.tv,'Reklamsız','Oyun aralarında çıkan reklamları kalıcı olarak kaldırır. Ödüllü reklamlar isteğe bağlı kalır.',0,'iap',false,'Gör');
+  h+='<h3>Mama ve bakım</h3>';
   h+=shopItem(url(SPR.bowl,MAPS.icon),'Mama paketi (10)',`Her türe uygun. Stokta: ${S.food}`,20,'food',S.coins<20);
   h+=shopItem(url(SPR.treat,MAPS.treat),'Ödül maması (3)',`Bağı hızlı güçlendirir. Stokta: ${S.treats}`,25,'treat',S.coins<25);
   h+=shopItem(url(SPR.pill,MAPS.pill),'İlaç','Hasta dostu iyileştirir, Flix verir. Stokta: '+S.meds,25,'med',S.coins<25);
@@ -1359,15 +1382,9 @@ function renderShop(){
   const gl=giftLeft();
   h+='<h3>Komşular</h3>';
   h+=shopItem(giftImg(),'Komşuya hediye',S.level<BAL.GIFT_LV?'Komşuna kurabiye götür, albümüne bir çıkartma versin.':`Komşuna kurabiye götür, albümüne yeni bir çıkartma versin. Bugün ${gl}/${BAL.GIFT_DAY} hakkın kaldı.`,BAL.GIFT_PRICE,'gift',S.level<BAL.GIFT_LV||gl<=0||S.coins<BAL.GIFT_PRICE,S.level<BAL.GIFT_LV?lockLbl(BAL.GIFT_LV):null);
-  // free coins and real-money purchases are separate sections ("Reklamsız" is paid, so it is never under a "free" header)
-  h+='<h3>Ücretsiz altın</h3>';
-  h+=shopItem(IC.tv,'Reklam izle',`+30 altın. Bugün ${5-S.ads}/5 hakkın kaldı.`,0,'ad',S.ads>=5,'İzle');
-  h+='<h3>Satın alımlar</h3>';
-  h+=shopItem(IC.gem,'Elmas paketleri',`Elmasın: ${S.gems||0}`,0,'iap',false,'Gör');
-  if(!S.noAds)h+=shopItem(IC.tv,'Reklamsız','Oyun aralarında çıkan reklamları kalıcı olarak kaldırır. Ödüllü reklamlar isteğe bağlı kalır.',0,'iap',false,'Gör');
   h+=`<p class="note">Altın: ${S.coins} · Mutlu dostlar (egzotikler 2 kat), görevler ve mini oyunlar altın kazandırır. Elmas: seviye atlayınca, görevlerden, başarılardan ve albümden; egzotik dostlar, özel duvar kâğıtları ve odaları hemen açmak için.</p>`;
   L.innerHTML=h;
-  if(S.tut<99&&!S.toys.length&&S.pets.length){const b=L.querySelector(`[data-buy="${tutToy()}"]`);if(b)b.closest('.item').classList.add('pulse');}
+  if(S.tut<99&&!S.toys.length&&S.pets.length){const b=L.querySelector(`[data-buy="${tutToy()}"]`);if(b){const it=b.closest('.item');it.classList.add('pulse');setTimeout(()=>it.scrollIntoView({block:'center'}),60);}}
 }
 document.getElementById('shopList').onclick=e=>{const b=e.target.closest('[data-buy]');if(!b||b.disabled)return;const id=b.dataset.buy;
   if(id==='ad'){closeM('mShop');rewardedAd().then(r=>{if(r==='rewarded'){S.coins+=30;S.ads++;jingle([784,988,1175]);toast('+30 altın');refresh();save();}});return;}

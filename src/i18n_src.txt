@@ -676,6 +676,20 @@ Fennek tilkisi bahçede kazı yaparak altın bulur. || The fennec fox digs up co
 Dost ayarları || Pet settings || إعدادات الصديق || Réglages de l'animal || Tier-Einstellungen || Ajustes de la mascota
 Flix heykeli || Flix statue || تمثال فليكس || Statue de Flix || Flix-Statue || Estatua de Flix
 Bahçenin ortasında taştan bir Flix! || A stone Flix right in the garden! || فليكس من الحجر في وسط الحديقة! || Un Flix en pierre au milieu du jardin ! || Ein Flix aus Stein mitten im Garten! || ¡Un Flix de piedra en medio del jardín!
+# panel hints
+Hasta görünüyor. İlaç ver. || Looks sick. Give medicine. || يبدو مريضًا. أعطه الدواء. || Il a l'air malade. Donne-lui un médicament. || Sieht krank aus. Gib Medizin. || Parece enfermo. Dale medicina.
+Uyuyor. Uyanınca oynamak isteyecek. || Sleeping. It will want to play when it wakes up. || نائم. سيرغب في اللعب عندما يستيقظ. || Il dort. Il voudra jouer à son réveil. || Schläft. Wenn es aufwacht, will es spielen. || Está durmiendo. Querrá jugar al despertar.
+Karnı acıktı. Besle'ye bas. || Hungry. Tap "Feed". || جائع. اضغط «أطعم». || Il a faim. Appuie sur « Nourrir ». || Hungrig. Tippe auf „Füttern“. || Tiene hambre. Pulsa «Alimentar».
+Biraz kirlendi. Yıka'ya bas. || A bit dirty. Tap "Wash". || متّسخ قليلًا. اضغط «اغسل». || Un peu sale. Appuie sur « Laver ». || Etwas schmutzig. Tippe auf „Waschen“. || Algo sucio. Pulsa «Bañar».
+Canı sıkılıyor. Oyna'ya bas. || Bored. Tap "Play". || يشعر بالملل. اضغط «العب». || Il s'ennuie. Appuie sur « Jouer ». || Langweilt sich. Tippe auf „Spielen“. || Está aburrido. Pulsa «Jugar».
+Uykusu geldi. Uyut'a bas. || Sleepy. Tap "Sleep". || نعسان. اضغط «نوّم». || Il a sommeil. Appuie sur « Dormir ». || Müde. Tippe auf „Schlafen“. || Tiene sueño. Pulsa «Dormir».
+Her şey yolunda! Sev ya da birlikte oyna. || All good! Cuddle or play together. || كل شيء بخير! دلّله أو العبا معًا. || Tout va bien ! Fais-lui un câlin ou jouez ensemble. || Alles gut! Kuscheln oder zusammen spielen. || ¡Todo bien! Mímalo o jugad juntos.
+Bağ || Bond || الرابطة || Lien || Bindung || Vínculo
+Sev || Cuddle || دلّل || Câlin || Kuscheln || Mimar
+
+altın || coins || عملات || pièces || Münzen || monedas
+elmas || gems || جواهر || gemmes || Edelsteine || gemas
+
 [patterns]
 Gelme olasılıkları: (.+) || Odds: $1 || احتمالات الوصول: $1 || Probabilités : $1 || Wahrscheinlichkeiten: $1 || Probabilidades: $1
 Sv (\d+) || Lv $1 || مستوى $1 || Niv $1 || Lv $1 || Nv $1
