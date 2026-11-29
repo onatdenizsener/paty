@@ -411,21 +411,7 @@ def t_migration(b):
 def t_gate(b):
     g = Game(b, save([pet('cat', 'Boncuk')], hour=12, veteran=True)); g.start(600); g.all_lines()
     g.page.click('#bShop'); g.w(200); g.page.click('#shopList [data-buy="iap"]'); g.w(300)
-    ok(g.ev("()=>document.getElementById('mGate').classList.contains('open')&&!document.getElementById('mIap').classList.contains('open')"), 'gate: gem store asks an adult first')
-    q = g.ev("()=>document.querySelector('#mGate b').textContent")
-    ok(q.startswith('Soru:') and not any(ch.isdigit() for ch in q), 'gate: numbers are written as words (%s)' % q)
-    W = ['', 'bir', 'iki', 'üç', 'dört', 'beş', 'altı', 'yedi', 'sekiz', 'dokuz']
-    parts = q.replace('Soru: ', '').replace(' kaç eder?', '').split(' kere ')
-    ans = W.index(parts[0]) * W.index(parts[1])
-    g.page.fill('#gateIn', str(ans + 1)); bb = g.page.locator('#gateHold').bounding_box()
-    g.page.mouse.move(bb['x'] + 10, bb['y'] + 10); g.page.mouse.down(); g.w(200); g.page.mouse.up(); g.w(1100)
-    ok(not g.ev("()=>document.getElementById('mIap').classList.contains('open')"), 'gate: a wrong answer does not open the store')
-    q = g.ev("()=>document.querySelector('#mGate b').textContent"); parts = q.replace('Soru: ', '').replace(' kaç eder?', '').split(' kere ')
-    ans = W.index(parts[0]) * W.index(parts[1]); g.page.fill('#gateIn', str(ans))
-    bb = g.page.locator('#gateHold').bounding_box(); g.page.mouse.move(bb['x'] + 10, bb['y'] + 10); g.page.mouse.down(); g.w(1000); g.page.mouse.up(); g.w(200)
-    ok(not g.ev("()=>document.getElementById('mIap').classList.contains('open')"), 'gate: a short press is not enough')
-    g.page.mouse.down(); g.w(3300); g.page.mouse.up(); g.w(200)
-    ok(g.ev("()=>document.getElementById('mIap').classList.contains('open')"), 'gate: right answer + 3 s hold opens the store')
+    ok(g.ev("()=>document.getElementById('mIap').classList.contains('open')&&!document.getElementById('mGate').classList.contains('open')"), 'gem store opens directly (no gate before purchases)')
     g.close('gate')
     g = Game(b, save([pet('cat', 'Boncuk')], hour=12, veteran=True)); g.start(600); g.all_lines()
     g.ev("()=>{window.__opened=[];window.open=(u)=>{window.__opened.push(u);return null;};}")
@@ -598,15 +584,6 @@ def t_interstitial(b):
     g.close('interstitial')
 
 
-def pass_gate(g):
-    """Answer the parental gate like an adult (question in words, then a 3 s hold)."""
-    W = ['', 'bir', 'iki', 'üç', 'dört', 'beş', 'altı', 'yedi', 'sekiz', 'dokuz']
-    q = g.ev("()=>document.querySelector('#mGate b').textContent")
-    a, c = q.replace('Soru: ', '').replace(' kaç eder?', '').split(' kere ')
-    g.page.fill('#gateIn', str(W.index(a) * W.index(c)))
-    bb = g.page.locator('#gateHold').bounding_box(); g.page.mouse.move(bb['x'] + 10, bb['y'] + 10)
-    g.page.mouse.down(); g.w(3300); g.page.mouse.up(); g.w(250)
-
 
 def SV(g, expr):
     """Read the saved game (the app build has no __paty)."""
@@ -629,9 +606,7 @@ def t_coins(b):
     ok(hs.index('Satın alımlar') < hs.index('Mama ve bakım'), 'coins: "Satın alımlar" comes before the coin items %s' % hs[:3])
     ok(g.ev("()=>!!document.querySelector('#shopList [data-buy=\"iap:coins\"]')"), 'coins: shop lists "Altın paketleri" under Satın alımlar')
     g.page.click('#shopList [data-buy="iap:coins"]'); g.w(300)
-    ok(g.ev("()=>document.getElementById('mGate').classList.contains('open')&&!document.getElementById('mIap').classList.contains('open')"), 'coins: parental gate before the coin store')
-    pass_gate(g)
-    ok(g.ev("()=>document.getElementById('mIap').classList.contains('open')"), 'coins: gate passed, purchase store open')
+    ok(g.ev("()=>document.getElementById('mIap').classList.contains('open')&&!document.getElementById('mGate').classList.contains('open')"), 'coins: purchase store opens directly (no parental gate before purchases, owner decision)')
     first = g.ev("()=>document.querySelector('#iapBody h3').textContent")
     packs = g.ev("()=>[...document.querySelectorAll('#iapBody [data-pack]')].map(b=>b.dataset.pack)")
     ok(first == 'Altın paketleri' and packs[:3] == COIN_IDS, 'coins: coin packs first when opened from "Altın paketleri" %s' % packs)
@@ -650,7 +625,7 @@ def t_coins(b):
     # (__paty is web-only, so the app parts read the save, which every grant writes at once)
     # 2. App (mocked FlixNative): store prices, Ask to Buy, dedupe by transaction id, restore never re-grants consumables
     g = Game(b, save([pet('cat', 'Boncuk')], hour=12, veteran=True, level=6, coins=100), native=True, extra=NATIVE_MOCK); g.start(600); g.all_lines()
-    g.page.click('#bShop'); g.w(300); g.page.click('#shopList [data-buy="iap:coins"]'); g.w(300); pass_gate(g)
+    g.page.click('#bShop'); g.w(300); g.page.click('#shopList [data-buy="iap:coins"]'); g.w(300)
     pr = g.ev("()=>[...document.querySelectorAll('#iapBody [data-pack]')].map(b=>b.dataset.pack+'='+b.textContent)")
     ok('paty_coins_500=₺49,99' in pr and 'paty_coins_3000=₺199,99' in pr and 'paty_gems_50=…' in pr, 'coins: prices come from the store, "…" until loaded %s' % pr[:4])
     g.ev("()=>{window.__buyRes.paty_coins_1200='pending';}")

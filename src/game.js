@@ -1718,7 +1718,7 @@ function renderIAP(){
     '<p class="note">Rastgele ödül satılmaz: altın ve elmasla yalnızca seçtiğin şey doğrudan alınır.</p>'+
     (NATIVE?'<div class="setrow"><button class="dark" data-restore="1">Satın alımları geri yükle</button></div>':'<p class="note">Web sürümü: bu bir demo, gerçek ödeme alınmaz. Uygulamada ödeme App Store üzerinden yapılır.</p>');
 }
-function openIAP(focus){iapFocus=focus==='coins'?'coins':'gems';parentGate(()=>{renderIAP();openM('mIap');});}
+function openIAP(focus){iapFocus=focus==='coins'?'coins':'gems';renderIAP();openM('mIap');} // no parental gate before purchases (owner decision); Apple's own purchase sheet asks for confirmation
 // ---- parental gate: before the gem / No Ads store and before any link that leaves the game.
 // An adult answers a multiplication written in words and then holds the button for 3 seconds (App Store style).
 const NUMW=['','bir','iki','üç','dört','beş','altı','yedi','sekiz','dokuz'];
@@ -2162,9 +2162,9 @@ const appEl=document.getElementById('app'),screenEl=document.querySelector('.scr
 function fitRoom(){
   const kids=[...appEl.children],gap=parseFloat(getComputedStyle(appEl).rowGap)||0;
   const cur=cv.getBoundingClientRect().height,used=kids.reduce((a,e)=>a+e.getBoundingClientRect().height,0)+gap*(kids.length-1);
-  const avH=appEl.clientHeight-(used-cur),avW=screenEl.parentElement.clientWidth-8;
+  const avH=appEl.clientHeight-(used-cur),avW=screenEl.parentElement.clientWidth-6;
   let h=Math.max(96,Math.min(avH-8,avW*3/4)),w=h*4/3;
-  const dpr=window.devicePixelRatio||1,k=w*dpr/160,ki=Math.floor(k);if(ki>=2&&ki/k>.9)w=ki*160/dpr; // whole device pixels per game pixel when cheap
+  const dpr=window.devicePixelRatio||1,k=w*dpr/160,ki=Math.floor(k);if(ki>=2&&ki/k>.985)w=ki*160/dpr; // whole device pixels per game pixel when cheap
   w=Math.floor(w);if(Math.abs(w-cv.getBoundingClientRect().width)>.5){cv.style.width=w+'px';cv.style.height=(w*3/4)+'px';}
 }
 window.addEventListener('resize',fitRoom);window.addEventListener('orientationchange',()=>setTimeout(fitRoom,200));
