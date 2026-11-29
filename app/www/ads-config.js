@@ -24,5 +24,13 @@ window.FLIX_ADS_CONFIG = {
   // Apple's "Allow tracking?" question, asked once, after Google's consent message and before AdMob starts (ads.js).
   // If you set false, also change App Store Connect > App Privacy so "Device ID" is no longer "used for tracking".
   requestTracking: true,
+  // Audience: Paty is rated 4+ but is a general-audience game, NOT directed at children (Flix Toys privacy policy).
+  // So no child-directed tags (they would also make the tracking question pointless), but every ad is limited to
+  // Google's "G" (general audiences, family-safe) content rating. Also set G in AdMob > Blocking controls.
+  // If Paty is ever aimed primarily at children: set both tags true, requestTracking false, and update the
+  // App Store answers and the privacy policy together.
+  maxAdContentRating: 'General',          // 'General' | 'ParentalGuidance' | 'Teen' | 'MatureAudience'
+  tagForChildDirectedTreatment: false,
+  tagForUnderAgeOfConsent: false,
   testDevices: []
 };
