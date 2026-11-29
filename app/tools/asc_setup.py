@@ -229,9 +229,14 @@ def screenshots(app):
             s = post('/v1/appScreenshotSets', {'data': {'type': 'appScreenshotSets', 'attributes': {'screenshotDisplayType': 'APP_IPHONE_67'},
                                                         'relationships': {'appStoreVersionLocalization': {'data': {'type': 'appStoreVersionLocalizations', 'id': locs[loc]}}}}})['data']
         existing = get('/v1/appScreenshotSets/%s/appScreenshots?limit=20' % s['id'])['data']
-        names = {x['attributes']['fileName'] for x in existing if (x['attributes'].get('assetDeliveryState') or {}).get('state') in ('COMPLETE', 'UPLOAD_COMPLETE')}
-        for x in existing:  # failed or half-finished uploads from an earlier run
-            if x['attributes']['fileName'] not in names: call('DELETE', '/v1/appScreenshots/%s' % x['id'])
+        done = [x for x in existing if (x['attributes'].get('assetDeliveryState') or {}).get('state') in ('COMPLETE', 'UPLOAD_COMPLETE')]
+        have = {x['attributes']['fileName']: x['attributes'].get('sourceFileChecksum') for x in done}
+        want = {f.name: hashlib.md5(f.read_bytes()).hexdigest() for f in files}
+        if have != want:  # any changed, missing or extra file: replace the whole set so the order stays right
+            for x in existing: call('DELETE', '/v1/appScreenshots/%s' % x['id'])
+            names = set()
+        else:
+            names = set(have)
         n = 0
         for f in files:
             if f.name in names: continue
