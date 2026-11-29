@@ -21,6 +21,7 @@ Retro piksel evcil hayvan oyunu (Flix Toys). Oyuncu barınaktan ilk kedisini ya 
 | `app/tools/ads_audit.py` | Her build'de Actions özetine GEÇTİ / UYARI / KALDI tablosu yazar: gerçek/test reklam kimlikleri ve aşağıdaki derslerin her biri. KALDI varsa build durur |
 | `app/tools/asc_setup.py` | App Store Connect'i `appstore/metadata.json`'dan doldurur |
 | `appstore/` | Mağaza metinleri (6 dil), 6,9" ekran görüntüleri (6 dil), IAP inceleme görseli |
+| `appstore/tools/store_shoot.py`, `store_compose.py` | Ekran görüntülerini `index.html`'den yeniden üretir: hazır bir orta-oyun kaydı, 6 sahne × 6 dil, üstte dile göre başlık bandı (Pixelify Sans; Arapça Noto Kufi Arabic, `fonts-noto-core`) |
 | `gizlilik.html`, `destek.html` | Paty gizlilik özeti (bağlayıcı metin: Flix Toys Gizlilik Politikası) ve destek sayfası, 6 dilde (GitHub Pages) |
 
 Derleme: `python3 src/build.py` → `index.html`. Uygulama için `cd app && npm ci && npm run build`.
@@ -162,5 +163,13 @@ Oyun Türkçe (varsayılan), İngilizce, Arapça (sağdan sola), Fransızca, Alm
 - Oyun metni Türkçe yazılır. Çeviri, Flix'in konuşmalarına, bildirimlere, tuval yazılarına ve ekrandaki her yazıya uygulanır. Yeni bir yazı eklersen `i18n_src.txt`'e de ekle. Web'de `window.__paty.MISS` çevrilmemiş yazıları listeler.
 - Mağaza: 6 dilde ad, alt başlık, açıklama, anahtar kelime, IAP adları ve 6'şar dilli ekran görüntüsü (`appstore/screenshots/<dil>_N.png`).
 
+## Durum (30 Kasım 2026)
+- Bitti: çatı katı (+2 dost yeri, Yıldız Avı), dekorlar, albüm, başarılar, haftalık hedefler, 7 günlük giriş takvimi, bağ seviyeleri, mevsim hediyeleri, büyük yazı, ebeveyn kontrolü. Dostlar kalıcı olarak kaybolmaz.
+- Test paneli yalnızca web demosunda (`/*@dev*/` bloğu, App Store derlemesinden kesilir).
+- Testler: `python3 tests/regression.py` (Playwright). Font yaması: `python3 src/fonts/patch_pixelify.py`.
+- Mağaza: `appstore/metadata.json` metinleri ve 36 ekran görüntüsü güncel oyuna göre yenilendi (30 Kasım).
+
 ## Sonraki adımlar
-- Çatı katı odası.
+- Denge ayarları (ayrı dalda sürüyor). Arayüz değişirse ekran görüntülerini `appstore/tools/store_shoot.py` + `store_compose.py` ile yeniden çek.
+- Flix'in ipuçları (`TIPS`, `src/game.js`) `i18n_src.txt`'te yok: diğer dillerde Türkçe görünüyor, çevrilmeli.
+- Metinleri ve ekran görüntülerini App Store Connect'e yükle (`app/tools/asc_setup.py` / `asc_web.js`).
