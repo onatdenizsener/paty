@@ -416,7 +416,7 @@ def t_gate(b):
     g = Game(b, save([pet('cat', 'Boncuk')], hour=12, veteran=True)); g.start(600); g.all_lines()
     g.ev("()=>{window.__opened=[];window.open=(u)=>{window.__opened.push(u);return null;};}")
     g.page.click('#bSet'); g.w(200); g.page.click('#setBody [data-s="legal"]'); g.w(200); g.page.click('#legalBody [data-url*="kvkk"]'); g.w(200)
-    ok(g.ev("()=>document.getElementById('mGate').classList.contains('open')&&window.__opened.length===0"), 'gate: external links ask an adult first')
+    ok(g.ev("()=>window.__opened.length===1&&!document.getElementById('mGate').classList.contains('open')"), 'external links open directly (no gate)')
     ok('genel kitleye' in g.ev("()=>document.getElementById('legalBody').textContent"), 'legal: "genel kitleye yöneliktir" wording')
     g.close('gate-links')
 
