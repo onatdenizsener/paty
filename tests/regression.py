@@ -523,7 +523,82 @@ def t_notif(b):
     g.close('notif')
 
 
-TESTS = [t_suffix, t_night, t_days, t_sleepclose, t_careclose, t_bowl, t_search, t_kick, t_petspam, t_native, t_migration, t_gate, t_misc, t_notif]
+@test('balance')
+def t_balance(b):
+    def shop(g):
+        if not g.ev("()=>document.getElementById('mShop').classList.contains('open')"): g.page.click('#bShop')
+        g.w(300)
+    # XP curve: BAL.XP_BASE + XP_LIN*l + XP_SQ*l^2, rising every level
+    g = Game(b, save([pet('cat', 'Boncuk')], hour=12, veteran=True, level=10, coins=1000, gems=100)); g.start(600); g.all_lines()
+    xs = g.ev("()=>{const P=__paty,B=P.BAL;return {need:[...Array(30).keys()].map(i=>P.xpNeed(i+1)),want:[...Array(30).keys()].map(i=>Math.round(B.XP_BASE+B.XP_LIN*(i+1)+B.XP_SQ*(i+1)*(i+1)))}}")
+    ok(xs['need'] == xs['want'], 'xp curve: xpNeed follows BAL.XP_* %s' % xs['need'][:5])
+    ok(all(xs['need'][i] < xs['need'][i + 1] for i in range(29)), 'xp curve: every level needs more XP than the one before')
+    cum = sum(xs['need'][:29]); ok(8000 < cum < 20000, 'xp curve: total XP to level 30 = %d' % cum)
+    ok(all(g.ev("l=>__paty.unlocksAt(l).length", l) > 0 for l in range(2, 31)), 'every level from 2 to 30 unlocks something (no gaps at 24/26/27/29)')
+    # pet spa: costs coins, cleans and shines, then waits; persists
+    pid = g.S('S.pets[0].id'); c0 = g.S('S.coins')
+    shop(g)
+    g.page.click('#shopList [data-buy="spa:%s"]' % pid); g.w(300)
+    ok(g.S('S.coins') == c0 - g.S('__paty.BAL.SPA_PRICE') and g.S('S.pets[0].clean') > 99 and g.S('S.pets[0].spaAt') is not None, 'spa: bought, pet clean, shine started')
+    ok(g.ev("id=>document.querySelector('#shopList [data-buy=\"spa:'+id+'\"]').disabled", pid), 'spa: next visit waits (button disabled)')
+    # wallpaper: buy, apply, switch back for free
+    c1 = g.S('S.coins'); g.page.click('#shopList [data-buy="w:s1"]'); g.w(300)
+    ok(g.S('S.wall.salon') == 's1' and 's1' in g.S('S.walls') and g.S('S.coins') == c1 - 120, 'wallpaper: bought and applied')
+    shop(g); c2 = g.S('S.coins'); g.page.click('#shopList [data-buy="w:s0"]'); g.w(300)
+    ok(g.S('S.wall.salon') == 's0' and g.S('S.coins') == c2, 'wallpaper: switching to an owned one is free')
+    # gem wallpaper: needs a second tap
+    shop(g); g0 = g.S('S.gems'); g.page.click('#shopList [data-buy="w:s4"]'); g.w(250)
+    ok(g.S('S.gems') == g0 and 'Emin' in g.ev("()=>document.querySelector('#shopList [data-buy=\"w:s4\"]').textContent"), 'gem wallpaper: first tap only asks "Emin misin?"')
+    g.page.click('#shopList [data-buy="w:s4"]'); g.w(300)
+    ok(g.S('S.gems') == g0 - 25 and g.S('S.wall.salon') == 's4', 'gem wallpaper: second tap buys it')
+    # neighbour gift: a new sticker, at most BAL.GIFT_DAY a day
+    a0 = g.ev("()=>Object.keys(__paty.S.album).length"); c3 = g.S('S.coins')
+    for _ in range(3):
+        shop(g); g.ev("()=>{const b=document.querySelector('#shopList [data-buy=\"gift\"]');if(!b.disabled)b.click();}"); g.w(300)
+    ok(g.ev("()=>Object.keys(__paty.S.album).length") == a0 + 2 and g.S('S.coins') == c3 - 120, 'neighbour gift: 2 new album stickers for 2 x 60 coins')
+    shop(g)
+    ok(g.ev("()=>document.querySelector('#shopList [data-buy=\"gift\"]').disabled"), 'neighbour gift: no third gift today')
+    g.ev("()=>__paty.save()")
+    st = g.ev("()=>{const S=JSON.parse(localStorage.getItem('paty_save_v1'));return {w:S.wall,ws:S.walls,spa:S.pets[0].spaAt,gd:S.giftDay}}")
+    ok(st['w']['salon'] == 's4' and 's1' in st['ws'] and st['spa'] is not None and st['gd']['n'] == 2, 'sinks are in the save: %s' % st)
+    g.page.reload(); g.page.wait_for_function("()=>window.__paty&&window.__paty.S"); g.w(300)
+    ok(g.S('S.wall.salon') == 's4' and g.S('S.walls').count('s1') == 1 and g.S('S.pets[0].spaAt') is not None and g.S('S.giftDay.n') == 2, 'sinks survive a restart')
+    g.close('balance-sinks')
+    # rooms with gems (level still needed)
+    g = Game(b, save([pet('cat', 'Boncuk')], hour=12, veteran=True, level=4, coins=10, gems=30)); g.start(600); g.all_lines()
+    shop(g); g.page.click('#shopList [data-buy="garden_g"]'); g.w(200); g.page.click('#shopList [data-buy="garden_g"]'); g.w(300)
+    ok(g.S('S.garden') and g.S('S.gems') == 10, 'garden opened at once with 20 gems')
+    shop(g)
+    ok(g.ev("()=>!document.querySelector('#shopList [data-buy=\"attic_g\"]')"), 'attic with gems is not offered before level 12')
+    g.close('balance-rooms')
+    # offline passive income at 1/4
+    sv = save([pet('cat', 'Boncuk', happy=100, hunger=100)], hour=10, veteran=True, coins=0); sv['lastTs'] = NOW - 8 * H
+    g = Game(b, sv); c = g.S('S.coins'); ok(c <= 8, 'offline: 8 h away with one happy cat gives at most 4 coins (got %s)' % c); g.close('balance-passive')
+
+
+@test('interstitial')
+def t_interstitial(b):
+    ext = ("(()=>{const D=Date;let off=0;window.__adv=ms=>{off+=ms;};class FD extends D{constructor(...a){if(a.length)super(...a);else super(D.now()+off);}static now(){return D.now()+off;}};window.Date=FD;})();"
+           "window.__ic=0;window.FlixAds={showInterstitial:()=>{window.__ic++;return Promise.resolve();},showRewarded:()=>Promise.resolve('rewarded'),setAdsRemoved:()=>{}};")
+    g = Game(b, save([pet('cat', 'Boncuk')], hour=12, veteran=True), native=True, extra=ext); g.start(600)
+    for _ in range(3):
+        g.ev("()=>{const t=document.getElementById('talk');for(let i=0;i<10;i++)t.click();}"); g.w(200)
+    def round_():
+        g.ev("()=>window.__adv(4*60000)")
+        g.page.click('#bKick'); g.w(250); g.page.click('#gameList [data-game="kick"]'); g.w(300)
+        g.canvas_tap('kick', 100, 60); g.w(2500)
+        g.page.click('#mKick [data-close]'); g.w(300)
+    for _ in range(6): round_()
+    ok(g.ev("()=>window.__ic") == 4, 'interstitial: at most 4 a day (6 rounds 4 min apart -> %s)' % g.ev("()=>window.__ic"))
+    g.w(4500)
+    sv = g.ev("()=>JSON.parse(localStorage.getItem('paty_save_v1')).interDay")
+    ok(sv and sv['n'] == 4, 'interstitial: the daily counter is saved with the local date %s' % sv)
+    g.ev("()=>window.__adv(24*3600000)"); round_()
+    ok(g.ev("()=>window.__ic") == 5, 'interstitial: a new local day allows them again')
+    g.close('interstitial')
+
+
+TESTS = [t_suffix, t_night, t_days, t_sleepclose, t_careclose, t_bowl, t_search, t_kick, t_petspam, t_native, t_migration, t_gate, t_misc, t_notif, t_balance, t_interstitial]
 with sync_playwright() as pw:
     b = pw.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
     for t in TESTS:

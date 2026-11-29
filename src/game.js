@@ -1188,7 +1188,7 @@ function petIt(p){
   const hr=Math.floor(S.gm/60);if(p.phr!==hr){p.phr=hr;p.phn=0;}p.phn=(p.phn||0)+1;const full=p.phn<=BAL.PET_HOUR_FULL;
   p.happy=clamp(p.happy+4*tm(p,'petJoy')*(full?1:BAL.PET_LATE_JOY));p.lastPetT=S.gm;
   if(full){S.c.pet++;if(Math.random()<BAL.PET_COIN_CHANCE){S.coins++;puffAt(p,'coin',1);}}
-  if(now-t.b>1500){bond(p,1);addXP(1);t.b=now;}
+  if(now-t.b>1500){bond(p,1);if(full)addXP(1);t.b=now;} // XP only for the cuddles that count (BAL.PET_HOUR_FULL per hour)
   if(bondLv(p)>=6&&p.gemDay!==dayIdx()){p.gemDay=dayIdx();S.gems=(S.gems||0)+1;toast(`${p.name} sana 1 elmas getirdi!`);jingle([988,1318]);}
 }
 
