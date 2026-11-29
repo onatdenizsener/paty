@@ -92,6 +92,7 @@ const SPR={
  mirror:[".ooo.","occco","ocwco","occco",".ooo.","..o..","..o.."],
  box:["kk......kk",".kkkkkkkk.","kssssssssk","kssssssssk","ksskkkkssk","kssssssssk","kkkkkkkkkk"],
  frisbee:[".rrrrr.","rrwwwrr",".rrrrr."],
+ feather:[".....pp.","....pyyp","....ppy.","...k.p..","..k.....",".k......","k.......","kk......"],
  tv:["o.....o",".o...o.","ooooooo","osssso.","osssso.","ooooooo"],
 };
 const MAPS={
@@ -105,7 +106,7 @@ const MAPS={
  post:{p:'#8b5a3c',t:'#d9a066',s:'#b5784a'},plush:{o:'#1a1c2c',r:'#e22511',e:'#f4f4f4',k:'#15121c',m:'#5a0f18'},
  wheel:{o:'#94b0c2',k:'#566c86'},bell:{y:'#ffcd75',k:'#1a1c2c'},castle:{p:'#c2d3dd',k:'#1a1c2c'},
  tunnel:{o:'#1a1c2c',b:'#3b5dc9',k:'#29366f'},rock:{k:'#8b5a3c',s:'#ef7d57'},mirror:{o:'#d9a066',c:'#73eff7',w:'#f4f4f4'},
- box:{k:'#8b5a3c',s:'#d9a066'},frisbee:{r:'#b13e53',w:'#ffcd75'},
+ box:{k:'#8b5a3c',s:'#d9a066'},frisbee:{r:'#b13e53',w:'#ffcd75'},feather:{k:'#8b5a3c',p:'#b55088',y:'#ffcd75'},
  pill:{r:'#b13e53',w:'#f4f4f4'},treat:{k:'#d9a066'},lock:{k:'#566c86',y:'#ffcd75'},gear:{k:'#333c57'},list:{b:'#3b5dc9',w:'#f4f4f4',k:'#566c86'},
  note:{o:'#1a1c2c'},bag:{o:'#8b5a3c',y:'#d9a066',r:'#e22511'},sponge:{y:'#ffcd75',s:'#d9a066'},spray:{k:'#1a1c2c',b:'#41a6f6'},
 };
@@ -242,6 +243,7 @@ const TOYS={
  mirror:{n:'Kuş aynası',p:50,lv:15,likes:['bird','owl'],hab:'cage',d:'Kuşlar aynadaki arkadaşıyla saatlerce sohbet eder.'},
  box:{n:'Karton kutu',p:35,lv:17,likes:['cat','fennec','redpanda','hedgehog'],d:'Pahalı oyuncaklardan bile daha çok sevilir!'},
  frisbee:{n:'Frizbi',p:70,lv:20,likes:['dog','fennec','squirrel'],d:'Havada yakalamak için. Bahçede çok eğlenceli.'},
+ feather:{n:'Tüylü olta',p:60,lv:26,likes:['cat','fennec','hedgehog','redpanda'],d:'Ucundaki tüy uçuştukça avcılar zıplar.'},
 };
 // Decorations: one of each per room. Every decoration in a room makes the pets there lose happiness 5% slower (max 4).
 const DECOR={
@@ -257,16 +259,53 @@ const DECOR={
  lights:{n:'Yıldız lambaları',room:'cati',lv:15,p:160,d:'Tavana asılı ışıl ışıl lambalar.'},
  telescope:{n:'Teleskop',room:'cati',lv:20,p:300,d:'Yıldız Avı\'nda altın yıldızlar iki kat sık düşer.'},
  chest:{n:'Oyuncak sandığı',room:'cati',lv:23,p:250,d:'Eski oyuncaklarla dolu bir sandık.'},
+ hammock:{n:'Hamak',room:'bahce',lv:24,p:220,d:'İki direk arasında sallanan bir hamak.'},
+ gramophone:{n:'Gramofon',room:'cati',lv:27,p:260,d:'Eski plaklardan neşeli şarkılar çalar.'},
+ statue:{n:'Flix heykeli',room:'bahce',lv:29,p:300,d:'Bahçenin ortasında taştan bir Flix!'},
 };
+// Wallpaper and floor themes per room (cosmetic). Bought once, switched for free. A few special ones cost gems.
+const WALLS={
+ salon:[{id:'s0',n:'Klasik mavi',lv:1,p:0,w:'#29366f',a:'#2f3d78',pat:'stripe',f:'#d9a066',l:'#b5784a',fp:'boards'},
+  {id:'s1',n:'Nane yeşili',lv:3,p:120,w:'#257179',a:'#38b764',pat:'dots',f:'#c2d3dd',l:'#94b0c2',fp:'tiles'},
+  {id:'s2',n:'Şeker pembe',lv:7,p:150,w:'#b55088',a:'#e8829e',pat:'hearts',f:'#f4f4f4',l:'#c2d3dd',fp:'check'},
+  {id:'s4',n:'Gökkuşağı',lv:8,g:25,w:'#f4f4f4',a:'#f4f4f4',pat:'rainbow',f:'#c2d3dd',l:'#94b0c2',fp:'check'},
+  {id:'s3',n:'Güneşli sarı',lv:11,p:180,w:'#ffcd75',a:'#ef7d57',pat:'stripe',f:'#8b5a3c',l:'#5a3a26',fp:'boards'},
+  {id:'s7',n:'Uzay',lv:15,g:40,w:'#1a1c2c',a:'#73eff7',pat:'space',f:'#566c86',l:'#333c57',fp:'tiles'},
+  {id:'s5',n:'Gece gökyüzü',lv:24,p:220,w:'#29366f',a:'#ffcd75',pat:'stars',f:'#333c57',l:'#1a1c2c',fp:'boards'},
+  {id:'s6',n:'Altın yıldızlar',lv:29,p:300,w:'#b13e53',a:'#ffcd75',pat:'stars',f:'#ffcd75',l:'#d9a066',fp:'tiles'}],
+ cati:[{id:'c0',n:'Ahşap',lv:12,p:0,w:'#6b4430',a:'#5a3a26',pat:'planks',f:'#a86b45',l:'#8b5a3c',fp:'boards'},
+  {id:'c3',n:'Deniz dalgası',lv:12,g:30,w:'#3b5dc9',a:'#73eff7',pat:'waves',f:'#ffcd75',l:'#d9a066',fp:'boards'},
+  {id:'c1',n:'Lavanta',lv:13,p:140,w:'#5d275d',a:'#b55088',pat:'dots',f:'#c2d3dd',l:'#94b0c2',fp:'tiles'},
+  {id:'c2',n:'Orman',lv:18,p:160,w:'#257179',a:'#38b764',pat:'stripe',f:'#8b5a3c',l:'#5a3a26',fp:'boards'},
+  {id:'c4',n:'Kar taneleri',lv:26,p:200,w:'#94b0c2',a:'#f4f4f4',pat:'snow',f:'#f4f4f4',l:'#c2d3dd',fp:'check'}]};
+const wallOf=r=>{const L=WALLS[r];if(!L)return null;const id=S.wall&&S.wall[r];return L.find(w=>w.id===id)||L[0];};
+const wallOwned=w=>(!w.p&&!w.g)||S.walls.includes(w.id);
+// one fill function for the room and for the shop picture
+function drawWallPat(Q,w,x0,y0,W,H){Q(x0,y0,W,H,w.w);const a=w.a;
+  if(w.pat==='stripe')for(let x=2;x<W;x+=8)Q(x0+x,y0,2,H,a);
+  else if(w.pat==='planks')for(let x=3;x<W;x+=9)Q(x0+x,y0,1,H,a);
+  else if(w.pat==='dots')for(let y=4;y<H;y+=8)for(let x=((y/8|0)%2?2:6);x<W;x+=8)Q(x0+x,y0+y,2,2,a);
+  else if(w.pat==='hearts')for(let y=4;y<H-2;y+=10)for(let x=((y/10|0)%2?3:8);x<W-2;x+=10){Q(x0+x,y0+y,1,1,a);Q(x0+x+2,y0+y,1,1,a);Q(x0+x,y0+y+1,3,1,a);Q(x0+x+1,y0+y+2,1,1,a);}
+  else if(w.pat==='rainbow'){const cs=['#e8829e','#ffcd75','#a7f070','#73eff7','#b3a4f0'];for(let x=0,i=0;x<W;x+=4,i++)Q(x0+x,y0,4,H,cs[i%5]);}
+  else if(w.pat==='stars'||w.pat==='space'||w.pat==='snow'){for(let y=3;y<H-2;y+=9)for(let x=((y/9|0)%2?4:9)+((y*7)%3);x<W-2;x+=11){
+      if(w.pat==='snow'){Q(x0+x,y0+y,1,3,a);Q(x0+x-1,y0+y+1,3,1,a);}else if((x+y)%3){Q(x0+x,y0+y,1,1,a);}else{Q(x0+x,y0+y,1,1,a);Q(x0+x-1,y0+y+1,3,1,a);Q(x0+x,y0+y+2,1,1,a);}}
+    if(w.pat==='space'&&W>40){Q(x0+70,y0+48,6,6,'#ef7d57');Q(x0+71,y0+47,4,8,'#ef7d57');Q(x0+66,y0+51,14,1,'#ffcd75');Q(x0+104,y0+56,4,4,'#a7f070');Q(x0+105,y0+55,2,6,'#a7f070');}
+    else if(w.pat==='space'){Q(x0+W-10,y0+4,4,4,'#ef7d57');Q(x0+W-12,y0+6,8,1,'#ffcd75');}}
+  else if(w.pat==='waves')for(let y=6;y<H;y+=9)for(let x=0;x<W;x+=6){Q(x0+x,y0+y+((x/6|0)%2),4,1,a);}}
+function drawFloorPat(Q,w,x0,y0,W,H,step){Q(x0,y0,W,H,w.f);const l=w.l;
+  if(w.fp==='tiles'){for(let y=step-1;y<H;y+=step)Q(x0,y0+y,W,1,l);for(let x=0;x<W;x+=12)Q(x0+x,y0,1,H,l);}
+  else if(w.fp==='check'){for(let y=0;y<H;y+=step)for(let x=((y/step|0)%2)*8;x<W;x+=16)Q(x0+x,y0+y,8,Math.min(step,H-y),l);}
+  else for(let y=step-2;y<H;y+=step){Q(x0,y0+y,W,1,l);const off=((y0+y)/step|0)%2?0:18;for(let x=off;x<W;x+=36)Q(x0+x,y0+y-step+1,1,step-1,l);}}
 const ROOMS={salon:{n:'Salon',lv:1,p:0},bahce:{n:'Bahçe',lv:4,p:250},cati:{n:'Çatı katı',lv:12,p:900}};
 const ROOM_TO={salon:'Salona götür',bahce:'Bahçeye çıkar',cati:'Çatıya çıkar'};
 const roomOpen=r=>r==='salon'||(r==='bahce'?!!S.garden:!!S.attic);
 const openRooms=()=>Object.keys(ROOMS).filter(roomOpen);
-const FEAT={2:'Barınak',6:'Egzotik dükkan'};
+const FEAT={2:'Barınak',3:'Dost spası',5:'Komşu hediyesi',6:'Egzotik dükkan'};
 // everything that opens at a level (used for the level-up message and the shop)
 function unlocksAt(l){const u=[];if(FEAT[l])u.push(FEAT[l]);Object.keys(ROOMS).forEach(k=>{if(ROOMS[k].lv===l&&l>1)u.push(ROOMS[k].n);});
   Object.keys(SP).forEach(k=>{if(SP[k].lv===l&&l>1)u.push(SP[k].n);});Object.keys(TOYS).forEach(k=>{if(TOYS[k].lv===l&&l>1)u.push(TOYS[k].n);});
-  Object.keys(DECOR).forEach(k=>{if(DECOR[k].lv===l)u.push(DECOR[k].n);});if(l===12)u.push('Yıldız Avı');return u;}
+  Object.keys(DECOR).forEach(k=>{if(DECOR[k].lv===l)u.push(DECOR[k].n);});if(l===12)u.push('Yıldız Avı');
+  Object.keys(WALLS).forEach(r=>WALLS[r].forEach(w=>{if(w.lv===l&&(w.p||w.g))u.push('Duvar kâğıdı: '+w.n);}));return u;}
 const BOX={tank:{x:96,y:42,w:28,h:28},terra:{x:64,y:48,w:28,h:22}};
 const isBox=h=>h==='tank'||h==='terra';
 const boxOf=p=>BOX[SP[p.kind].hab];
@@ -356,6 +395,15 @@ const BAL={
   CLOCK_BACK_RESET:3*1440,  // if the device clock is this far behind the latest time seen, trust the device clock again
   INTER_SENSITIVE_MS:5*60000, // no interstitial this long after a pet wandered off or came home
   GATE_HOLD_MS:3000,GATE_REMEMBER_MS:60000,RESET_HOLD_MS:3000,
+  // ---- economy (balance pass, tuned with the 10,000-player simulation) ----
+  XP_BASE:40,XP_LIN:12,XP_SQ:.9, // XP to go from level l to l+1: XP_BASE + XP_LIN*l + XP_SQ*l*l
+  PASSIVE_EVERY:30,         // a happy pet earns 1 coin per this many minutes while you play (x2 exotic, x1.5 bond 4+)...
+  PASSIVE_AWAY:.25,         // ...and this share of it while the game is closed
+  INTER_MAX_DAY:4,          // at most this many interstitials per local calendar day
+  MAX_PETS:10,              // home slots: 2 + level/3 up to this, +2 with the attic
+  SPA_LV:3,SPA_PRICE:40,SPA_CD:12*60,SPA_LAST:8*60,SPA_JOY:.7, // pet spa: price, wait per pet, how long the shine lasts, happiness drops this much slower
+  GIFT_LV:5,GIFT_PRICE:60,GIFT_DAY:2, // neighbour gift: a new album sticker (1 gem once the album is complete), this many per day
+  GARDEN_GEMS:20,ATTIC_GEMS:60, // open a room at once with gems instead of coins (the level is still needed)
 };
 
 // ================= TURKISH SUFFIXES =================
@@ -377,7 +425,7 @@ let S=null;
 function fresh(){const n=new Date();
   return {v:4,snd:true,coins:20,gems:5,xp:0,level:1,food:10,treats:0,meds:0,gm:n.getHours()*60+n.getMinutes(),speed:1,pets:[],sel:null,toys:[],dirt:[],bowls:{},
     coinAcc:0,lastTs:Date.now(),hiTs:Date.now(),firstTs:Date.now(),tut:0,tutV:2,view:'salon',garden:false,c:{feed:0,pet:0,play:0,wash:0,dirt:0,toy:0},tasks:[],taskDay:-1,ads:0,kickBest:0,dayKick:0,dayHappy:false,started:false,
-    attic:false,decor:[],album:{},ach:{},albumClaim:{},streak:{day:-9,n:0,claimed:-1,total:0},week:null,starBest:0,dayStar:0,seasonGift:{},seasonLast:null,dayGameCoins:0};}
+    attic:false,decor:[],album:{},ach:{},albumClaim:{},streak:{day:-9,n:0,claimed:-1,total:0},week:null,starBest:0,dayStar:0,seasonGift:{},seasonLast:null,dayGameCoins:0,interDay:{d:'',n:0},walls:[],wall:{salon:'s0',cati:'c0'},giftDay:{d:-1,n:0}};}
 const PET_DEF={breed:'',rar:0,room:'salon',hunger:55,happy:70,clean:80,energy:75,bxp:0,sick:false,sickAcc:0,x:90,y:100,tx:0,ty:0,state:'idle',timer:1,dir:-1,anim:0,goal:null,bub:null,bubT:0,
   partner:null,neglect:0,warned:0,lostLeft:0,searchCD:0,lastPetT:0,born:0,out:false};
 const num=(v,d)=>typeof v==='number'&&isFinite(v)?v:d;
@@ -389,6 +437,8 @@ function migrate(s){
   for(const k in f)if(s[k]===undefined||(s[k]===null&&f[k]!==null))s[k]=f[k];
   ['decor','pets','toys','dirt','tasks'].forEach(k=>{if(!Array.isArray(s[k]))s[k]=[];});
   ['album','ach','albumClaim','seasonGift','bowls'].forEach(k=>{if(!s[k]||typeof s[k]!=='object'||Array.isArray(s[k]))s[k]={};});
+  if(!Array.isArray(s.walls))s.walls=[];s.wall=Object.assign({salon:'s0',cati:'c0'},s.wall&&typeof s.wall==='object'?s.wall:{});
+  ['interDay','giftDay'].forEach(k=>{if(!s[k]||typeof s[k]!=='object')s[k]=f[k];});
   ['coins','gems','xp','food','treats','meds','gm','coinAcc','ads','kickBest','dayKick','starBest','dayStar','dayGameCoins'].forEach(k=>{s[k]=Math.max(0,num(s[k],f[k]));});
   if(!isFinite(s.lastTs))s.lastTs=Date.now();if(!isFinite(had.hiTs))s.hiTs=s.lastTs;
   s.streak=Object.assign({day:-9,n:0,claimed:-1,total:0},s.streak&&typeof s.streak==='object'?s.streak:{});
@@ -443,10 +493,10 @@ const rate=(p,k)=>(SP[p.kind].r||{})[k]||1;
 const BOND_T=[0,30,80,160,280,450];
 const bondLv=p=>{let l=1;BOND_T.forEach((v,i)=>{if(p.bxp>=v)l=i+1;});return l;};
 const BOND_PERKS=['','','İhmale 1 saat daha uzun dayanır','Kaybolursa aramada +1 hak','Mutluyken 1,5 kat altın kazandırır','Mutluluğu %15 daha yavaş azalır','Can dostu: her gün ilk sevgide 1 elmas'];
-// XP curve: ~a week to level 10, ~a month to 20, ~2 months to 30 for a daily player.
-const xpNeed=l=>Math.round(50+18*l+1.2*l*l);
+// XP curve (BAL.XP_*): a daily player reaches level 10 in about a week, 20 in about a month, 30 in two to three months.
+const xpNeed=l=>Math.round(BAL.XP_BASE+BAL.XP_LIN*l+BAL.XP_SQ*l*l);
 const MAXLV=30;
-const maxPets=()=>Math.min(8,2+Math.floor(S.level/3))+(S.attic?2:0);
+const maxPets=()=>Math.min(BAL.MAX_PETS,2+Math.floor(S.level/3))+(S.attic?2:0);
 function addXP(n){if(S.level>=MAXLV){S.xp=0;return;}S.xp+=n;while(S.level<MAXLV&&S.xp>=xpNeed(S.level)){S.xp-=xpNeed(S.level);S.level++;const r=15+S.level*10;S.coins+=r;
   const gm=S.level%5===0?15:5;S.gems=(S.gems||0)+gm;
   jingle([523,659,784,1046,1318]);haptic(80);toast(`SEVİYE ${S.level}! +${r} altın, +${gm} elmas`);
@@ -671,6 +721,9 @@ function statusText(p){
 
 // ================= SIMULATION =================
 // ---- wandering off: generous, warned, never permanent, never the only pet ----
+// pet spa: the shine lasts BAL.SPA_LAST minutes, the next visit is possible after BAL.SPA_CD minutes
+const spaOn=p=>p.spaAt!=null&&S.gm-p.spaAt<BAL.SPA_LAST;
+const spaLeft=p=>p.spaAt==null?0:Math.max(0,BAL.SPA_CD-(S.gm-p.spaAt));
 const neglectLimit=p=>BAL.NEGLECT_LIMIT*tm(p,'patience')+BAL.NEGLECT_BOND*(bondLv(p)-1);
 const inGrace=()=>S.level<BAL.GRACE_LEVEL||Date.now()-(S.firstTs||Date.now())<BAL.GRACE_DAYS*864e5;
 const othersHome=p=>S.pets.some(q=>q!==p&&home(q)&&q.state!=='lost');
@@ -719,6 +772,7 @@ function decay(p,gm){
   if(p.room==='cati')hd*=(p.trait==='gece'||p.kind==='owl')?.7:.9;
   hd*=Math.pow(.95,Math.min(4,decorIn(isBox(h)||h==='cage'?'salon':p.room)));
   if(bondLv(p)>=5)hd*=.85;
+  if(spaOn(p))hd*=BAL.SPA_JOY;
   hd*=tm(p,'happyDecay')*rate(p,'hp');
   if(S.ev)hd*=BAL.AWAY_HAPPY; // while the game is closed pets miss you, but gently
   if(!sl)p.happy=clamp(p.happy-gm*hd);
@@ -744,7 +798,7 @@ function simGame(gm){
     if(p.state==='lost'){p.lostLeft-=gm;if(p.searchCD>0)p.searchCD-=gm;if(p.lostLeft<=0)comeHome(p,'neighbor');}
   });
   const hp=S.pets.filter(p=>alive(p)&&p.happy>60).reduce((a,p)=>a+(SP[p.kind].ex?2:1)*(bondLv(p)>=4?1.5:1),0);
-  S.coinAcc+=gm*hp/30;if(S.coinAcc>=1){const n=Math.floor(S.coinAcc);S.coins+=n;S.coinAcc-=n;}
+  S.coinAcc+=gm*hp/BAL.PASSIVE_EVERY*(S.ev?BAL.PASSIVE_AWAY:1);if(S.coinAcc>=1){const n=Math.floor(S.coinAcc);S.coins+=n;S.coinAcc-=n;}
   S.pets.filter(p=>alive(p)&&hab(p)==='floor'&&p.clean<50).forEach(p=>{if(S.dirt.length<8&&Math.random()<gm*.008)S.dirt.push({x:24+Math.random()*112,y:94+Math.random()*22,room:p.room});});
   const al=S.pets.filter(alive);if(al.length&&al.every(p=>p.happy>=80))S.dayHappy=true;
 }
@@ -839,8 +893,8 @@ const R=(x,y,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(x,y,w,h);};
 function line(x0,y0,x1,y1,c){const n=Math.max(Math.abs(x1-x0),Math.abs(y1-y0),1);for(let i=0;i<=n;i++)R(Math.round(x0+(x1-x0)*i/n),Math.round(y0+(y1-y0)*i/n),1,1,c);}
 function skyCol(){return isNight()?'#1a1c2c':isEve()?'#ef7d57':'#41a6f6';}
 function drawSalon(){
-  R(0,0,160,76,'#29366f');for(let x=2;x<160;x+=8)R(x,0,2,76,'#2f3d78');R(0,0,160,3,'#1a1c2c');
-  R(0,76,160,44,'#d9a066');for(let y=80;y<120;y+=7){R(0,y,160,1,'#b5784a');const off=(y/7|0)%2?0:18;for(let x=off;x<160;x+=36)R(x,y-6,1,6,'#b5784a');}
+  const wl=wallOf('salon');drawWallPat(R,wl,0,0,160,76);R(0,0,160,3,'#1a1c2c');
+  drawFloorPat(R,wl,0,76,160,44,7);
   R(0,73,160,4,'#1a1c2c');R(0,74,160,2,'#566c86');
   for(let r=0;r<12;r++){const w=Math.round(Math.sqrt(1-((r-6)/6.5)**2)*40);R(70-w,97+r,w*2,1,r===0||r===11?'#5d275d':'#b13e53');}
   for(let r=2;r<10;r++){const w=Math.round(Math.sqrt(1-((r-6)/6.5)**2)*32);R(70-w,97+r,1,1,'#ffcd75');R(70+w,97+r,1,1,'#ffcd75');}
@@ -932,7 +986,7 @@ function weather(t,c,x0,y0,w,h){const se=season();c=c||ctx;
   if(se==='autumn')for(let i=0;i<7;i++){const y=y0+((i*41+t*9)%h),x=x0+((i*29+Math.sin(t*2+i)*6+t*4)%w);c.fillStyle=i%2?'#ef7d57':'#b13e53';c.fillRect(Math.round(x),Math.round(y),2,1);}
   if(se==='spring')for(let i=0;i<6;i++){const y=y0+((i*47+t*7)%h),x=x0+((i*31+Math.sin(t+i)*5)%w);c.fillStyle='#ffb3c8';c.fillRect(Math.round(x),Math.round(y),1,1);}}
 function drawAttic(t){
-  R(0,0,160,78,'#6b4430');for(let x=3;x<160;x+=9)R(x,0,1,78,'#5a3a26');
+  const wl=wallOf('cati');drawWallPat(R,wl,0,0,160,78);
   for(let y=0;y<62;y++){const w=Math.round((62-y)*1.25);R(0,y,w,1,'#3a2420');R(160-w,y,w,1,'#3a2420');R(w,y,2,1,'#8b5a3c');R(158-w,y,2,1,'#8b5a3c');}
   R(78,0,4,8,'#8b5a3c');
   // round window
@@ -943,7 +997,7 @@ function drawAttic(t){
   ctx.save();ctx.beginPath();ctx.arc(80,30,10,0,Math.PI*2);ctx.clip();weather(t,ctx,70,20,20,20);ctx.restore();
   R(79,19,2,22,'#8b5a3c');R(69,29,22,2,'#8b5a3c');
   R(0,75,160,3,'#3a2420');
-  R(0,78,160,42,'#a86b45');for(let y=84;y<120;y+=6){R(0,y,160,1,'#8b5a3c');const off=(y/6|0)%2?0:22;for(let x=off;x<160;x+=44)R(x,y-5,1,5,'#8b5a3c');}
+  drawFloorPat(R,wl,0,78,160,42,6);
   // floor hatch with ladder (to the salon)
   R(4,94,26,12,'#1a1c2c');R(6,96,22,8,'#333c57');R(9,94,2,12,'#d9a066');R(23,94,2,12,'#d9a066');R(9,98,16,1,'#d9a066');R(9,102,16,1,'#d9a066');
   // big floor cushion bed
@@ -966,9 +1020,18 @@ const DECOR_DRAW={
    c.fillStyle=Math.floor((t||0)*2+i)%3?cols[i%5]:'#f4f4f4';c.fillRect(xx+4,yy+1,2,2);}},
  telescope:(c,x,y)=>{const Q=(a,b,w,h,col)=>{c.fillStyle=col;c.fillRect(x+a,y+b,w,h);};Q(4,10,1,8,'#1a1c2c');Q(9,10,1,8,'#1a1c2c');Q(6,10,2,8,'#1a1c2c');
    for(let i=0;i<10;i++)Q(2+i,9-i*.7,3,3,'#566c86');Q(11,1,3,3,'#94b0c2');},
+ hammock:(c,x,y,t)=>{const Q=(a,b,w,h,col)=>{c.fillStyle=col;c.fillRect(x+a,y+b,w,h);};Q(0,0,2,19,'#8b5a3c');Q(26,0,2,19,'#8b5a3c');Q(0,0,2,1,'#5a3a26');Q(26,0,2,1,'#5a3a26');
+   const sw=Math.round(Math.sin((t||0)*1.5)*.6);for(let i=0;i<24;i++){const sag=Math.round(Math.sin(i/23*Math.PI)*5);Q(2+i,2+sag+sw,1,1,'#1a1c2c');Q(2+i,3+sag+sw,1,3,i%6<3?'#ef7d57':'#ffcd75');Q(2+i,6+sag+sw,1,1,'#8e2f42');}Q(5,4+sw,4,2,'#f4f4f4');
+   Q(2,2,2,1,'#f4f4f4');Q(24,2,2,1,'#f4f4f4');},
+ gramophone:(c,x,y,t)=>{const Q=(a,b,w,h,col)=>{c.fillStyle=col;c.fillRect(x+a,y+b,w,h);};Q(1,10,12,6,'#8b5a3c');Q(1,10,12,1,'#5a3a26');Q(2,16,2,2,'#3a2420');Q(10,16,2,2,'#3a2420');Q(3,9,8,1,'#1a1c2c');Q(6,4,2,6,'#94b0c2');
+   Q(4,0,8,2,'#ffcd75');Q(8,2,6,3,'#ffcd75');Q(11,-1,3,8,'#ffcd75');Q(12,0,2,6,'#d9a066');
+   const k=(t||0)*.8%1;if(Math.floor((t||0)*.8)%2===0){c.fillStyle='#1a1c2c';const nx=x+15+Math.round(k*4),ny=y-2-Math.round(k*8);c.fillRect(nx,ny,1,4);c.fillRect(nx-2,ny+3,2,2);c.fillRect(nx+1,ny,2,1);}},
+ statue:(c,x,y)=>{const Q=(a,b,w,h,col)=>{c.fillStyle=col;c.fillRect(x+a,y+b,w,h);};
+   drawSpr(c,SPR.flixA,{o:'#333c57',r:'#94b0c2',h:'#c2d3dd',k:'#566c86',e:'#f4f4f4',m:'#566c86',p:'#c2d3dd',y:'#c2d3dd',w:'#94b0c2',s:'#566c86'},x,y,false,1);
+   Q(-2,21,20,2,'#c2d3dd');Q(-1,23,18,4,'#94b0c2');Q(-1,26,18,1,'#566c86');Q(3,24,10,1,'#c2d3dd');},
  chest:(c,x,y)=>{const Q=(a,b,w,h,col)=>{c.fillStyle=col;c.fillRect(x+a,y+b,w,h);};Q(0,3,20,12,'#b5784a');Q(0,0,20,4,'#8b5a3c');Q(0,7,20,1,'#5a3a26');Q(9,6,3,4,'#ffcd75');Q(2,-2,4,3,'#e22511');Q(14,-3,3,4,'#41a6f6');},
 };
-const DECOR_POS={plant:[26,57],shelf:[95,30],sofa:[2,92],trophy:[46,28],flowers:[56,108],pond:[90,78],swing:[50,46],birdhouse:[100,40],cushions:[38,100],lights:[16,8],telescope:[94,58],chest:[124,84]};
+const DECOR_POS={plant:[26,57],shelf:[95,30],sofa:[2,92],trophy:[46,28],flowers:[56,108],pond:[90,78],swing:[50,46],birdhouse:[100,40],cushions:[38,100],lights:[16,8],telescope:[94,58],chest:[124,84],hammock:[62,74],gramophone:[58,60],statue:[20,90]};
 function drawDecor(t){
   S.decor.forEach(k=>{const d=DECOR[k];if(!d||d.room!==S.view)return;const [x,y]=DECOR_POS[k];DECOR_DRAW[k](ctx,x,y,t);});
   const ev=seasonArt();
@@ -1035,6 +1098,7 @@ function drawPet(p,t){
   if(p.id===S.sel&&alive(p)){const a=Math.floor(t*3)%2,cx=Math.round(p.x);R(cx-2,y-5-a,5,1,'#ffcd75');R(cx-1,y-4-a,3,1,'#ffcd75');R(cx,y-3-a,1,1,'#ffcd75');}
   if(p.state==='sleep'&&Math.floor(t*1.5)%2===0)drawSpr(ctx,SPR.zzz,{z:'#f4f4f4'},x+w-4,y-4,false);
   if(SP[p.kind].ex&&Math.floor(t*2+p.anim)%3===0)R(x+((t*7|0)%w),y+((t*5|0)%hh),1,1,'#ffcd75');
+  if(spaOn(p)&&p.state!=='sleep'){const k=Math.floor(t*3+p.anim*2);[[k*5,k*3],[k*3+5,k*7+2]].forEach(([a,b],i)=>{if((k+i)%2)return;const sx=x+(a%(w+4))-2,sy=y+(b%Math.max(4,hh-2));R(sx,sy,1,1,i?'#73eff7':'#ffb3c8');R(sx-1,sy+1,3,1,i?'#73eff7':'#ffb3c8');R(sx,sy+2,1,1,i?'#73eff7':'#ffb3c8');});}
   if(p.bub){const bx=x+(p.dir<0?-2:w-8),by=y-10;R(bx,by,10,9,'#1a1c2c');R(bx+1,by+1,8,7,'#f4f4f4');R(bx+2,by+9,2,1,'#1a1c2c');
     const sp=SPR[p.bub];drawSpr(ctx,sp,MAPS.icon,bx+1+Math.floor((8-sp[0].length)/2),by+1+Math.floor((7-sp.length)/2),false);}
 }
@@ -1247,8 +1311,20 @@ document.querySelectorAll('.modal').forEach(m=>m.addEventListener('click',e=>{if
 function shopItem(img,title,desc,price,id,dis,label){const own=label==='Evde'||label==='Senin';return `<div class="item"><img src="${img}" alt=""><div class="d"><b>${title}</b><br><small>${desc}</small></div><button data-buy="${id}" ${dis?'disabled':''}${own?' class="own"':''}>${label||coinImg+' '+price}</button></div>`;}
 const lockLbl=lv=>`<img src="${IC.lock}" alt=""> Sv ${lv}`;
 const decorIcon={};function decorImg(k){if(!decorIcon[k]){const c=document.createElement('canvas');c.width=36;c.height=26;const g=c.getContext('2d');
-  const off={plant:[13,3],shelf:[5,10],sofa:[5,4],trophy:[13,8],flowers:[3,8],pond:[4,8],swing:[12,2],birdhouse:[12,-8],cushions:[6,7],lights:[-2,10],telescope:[10,4],chest:[8,8]}[k]||[0,0];
+  const off={plant:[13,3],shelf:[5,10],sofa:[5,4],trophy:[13,8],flowers:[3,8],pond:[4,8],swing:[12,2],birdhouse:[12,-8],cushions:[6,7],lights:[-2,10],telescope:[10,4],chest:[8,8],hammock:[4,4],gramophone:[10,6],statue:[10,-1]}[k]||[0,0];
   DECOR_DRAW[k](g,off[0],off[1],0);const u=document.createElement('canvas');u.width=72;u.height=52;const ug=u.getContext('2d');ug.imageSmoothingEnabled=false;ug.drawImage(c,0,0,72,52);decorIcon[k]=u.toDataURL();}return decorIcon[k];}
+const wallIcon={};function wallImg(w){if(!wallIcon[w.id]){const c=document.createElement('canvas');c.width=36;c.height=26;const g=c.getContext('2d');const Q=(x,y,ww,hh,col)=>{g.fillStyle=col;g.fillRect(x,y,ww,hh);};
+  drawWallPat(Q,w,0,0,36,17);drawFloorPat(Q,w,0,17,36,9,5);Q(0,16,36,1,'#1a1c2c');const u=document.createElement('canvas');u.width=72;u.height=52;const ug=u.getContext('2d');ug.imageSmoothingEnabled=false;ug.drawImage(c,0,0,72,52);wallIcon[w.id]=u.toDataURL();}return wallIcon[w.id];}
+let giftIc=null;const giftImg=()=>giftIc||(giftIc=url(["..r.r..",".r.r.r.","yyyryyy","yyyryyy","rrrrrrr","yyyryyy","yyyryyy"],{r:'#b13e53',y:'#ffcd75'},5,1));
+const giftLeft=()=>BAL.GIFT_DAY-(S.giftDay&&S.giftDay.d===dayIdx()?S.giftDay.n:0);
+let gemAsk=null; // a gem purchase needs a second tap ("Emin misin?") within a few seconds
+const gemLbl=(id,g)=>gemAsk&&gemAsk.id===id&&performance.now()-gemAsk.t<6000?tr('Emin misin?')+` ${gemImg} ${g}`:`${gemImg} ${g}`;
+function gemOK(id){if(gemAsk&&gemAsk.id===id&&performance.now()-gemAsk.t<6000){gemAsk=null;return true;}gemAsk={id,t:performance.now()};blip(880,.04);renderShop();return false;}
+// The neighbour gives a sticker you have not seen yet (kinds you can already adopt come first); with a complete album, a gem.
+function neighbourGift(){const all=Object.keys(SP).flatMap(k=>albumList(k).map(e=>Object.assign({kind:k},e))).filter(e=>!S.album[e.key]);
+  const near=all.filter(e=>SP[e.kind].lv<=S.level),pool=near.length?near:all;
+  if(!pool.length){S.gems=(S.gems||0)+1;say('Albümün tamam! Komşun hediyen için çok sevindi ve sana 1 elmas verdi.');return;}
+  const e=rnd(pool);S.album[e.key]=1;S.albumNew=true;say(tr('Komşun hediyen için çok sevindi ve albümüne yeni bir çıkartma verdi:')+' '+tr(e.n)+'!',{raw:true});}
 function renderShop(){
   const L=document.getElementById('shopList');let h='<h3>Mama ve bakım</h3>';
   h+=shopItem(url(SPR.bowl,MAPS.icon),'Mama paketi (10)',`Her türe uygun. Stokta: ${S.food}`,20,'food',S.coins<20);
@@ -1261,22 +1337,35 @@ function renderShop(){
   h+='<h3>Odalar</h3>';
   h+=shopItem(IC.house,'Bahçe','Dostlar odalar arasında gezer; köpek, tavşan ve tilki bahçede kazı yapar.',ROOMS.bahce.p,'garden',S.garden||S.level<ROOMS.bahce.lv||S.coins<ROOMS.bahce.p,S.garden?'Senin':S.level<ROOMS.bahce.lv?lockLbl(ROOMS.bahce.lv):null);
   h+=shopItem(IC.starI,'Çatı katı','Evde 2 dost daha yer açar. Dostlar orada daha hızlı dinlenir, gece kuşları bayılır. Yıldız Avı oyunu açılır.',ROOMS.cati.p,'attic',S.attic||S.level<ROOMS.cati.lv||S.coins<ROOMS.cati.p,S.attic?'Senin':S.level<ROOMS.cati.lv?lockLbl(ROOMS.cati.lv):null);
+  // the same rooms at once with gems (the level is still needed); gem purchases ask "Emin misin?" first
+  [['garden','bahce',BAL.GARDEN_GEMS,IC.house],['attic','cati',BAL.ATTIC_GEMS,IC.starI]].forEach(([k,r,g,ic])=>{const own=k==='garden'?S.garden:S.attic;if(own||S.level<ROOMS[r].lv)return;
+    h+=shopItem(ic,`${ROOMS[r].n}: hemen aç`,'Altın biriktirmeden, elmasla hemen açılır.',0,k+'_g',(S.gems||0)<g,gemLbl(k+'_g',g));});
   h+='<h3>Dekor</h3><p class="note" style="margin:0 0 4px">Odadaki her dekor, oradaki dostların mutluluğunu daha yavaş azaltır.</p>';
   Object.entries(DECOR).filter(([k,d])=>d.p>0||S.decor.includes(k)).sort((x,y)=>x[1].lv-y[1].lv).forEach(([k,d])=>{const owned=S.decor.includes(k),lock=S.level<d.lv&&!owned,noRoom=!roomOpen(d.room);
     h+=shopItem(decorImg(k),d.n,`${d.d} (${ROOMS[d.room].n})`,d.p,'d:'+k,owned||lock||noRoom||S.coins<d.p,owned?'Evde':lock?lockLbl(d.lv):noRoom?`<img src="${IC.lock}" alt=""> ${ROOMS[d.room].n}`:null);});
+  h+='<h3>Duvar kâğıdı ve zemin</h3><p class="note" style="margin:0 0 4px">Bir kez alırsın, istediğin zaman ücretsiz değiştirirsin.</p>';
+  Object.keys(WALLS).filter(roomOpen).forEach(r=>WALLS[r].forEach(w=>{const own=wallOwned(w),on=wallOf(r).id===w.id,lock=S.level<w.lv&&!own;
+    h+=shopItem(wallImg(w),w.n,`${ROOMS[r].n}${w.g?' · '+tr('Özel'):''}`,w.p||0,'w:'+w.id,on||lock||(!own&&(w.g?(S.gems||0)<w.g:S.coins<w.p)),on?'Seçili':own?'Kullan':lock?lockLbl(w.lv):w.g?gemLbl('w:'+w.id,w.g):null);}));
   const n=S.pets.filter(home).length,mx=maxPets();
   h+='<h3>Dostlar</h3>';
   const shLock=S.level<2&&S.pets.length>0;
   h+=shopItem(url(SPR.catA,MAPS.cat),'Barınak'+(S.shelterNews?' <span class="rar" style="background:#41a6f6">YENİ</span>':''),`Her gün farklı cinsler gelir, nadirler seyrek düşer. Evde ${n}/${mx} dost.`,0,'adopt',shLock,shLock?lockLbl(2):'Git');
   const exS=sprOf('fennec',SP.fennec.coats[0],'A');
   h+=shopItem(url(exS.rows,exS.map),'Egzotik dükkan','Kirpi, tarantula, yılan, köpek balığı ve daha fazlası. Elmasla alınır.',0,'exotic',S.level<6,S.level<6?lockLbl(6):'Git');
+  // pet spa (repeatable, a wait per pet) and the neighbour gift (album stickers, a few a day)
+  h+=`<h3>Dost spası</h3><p class="note" style="margin:0 0 4px">Köpüklü banyo ve tarak: dost tertemiz olur, ${Math.round(BAL.SPA_LAST/60)} saat ışıl ışıl parlar ve mutluluğu daha yavaş azalır.</p>`;
+  if(S.level<BAL.SPA_LV)h+=shopItem(url(SPR.sponge,MAPS.sponge,4,1),'Dost spası','Dostların için köpüklü bir bakım.',0,'spa:-',true,lockLbl(BAL.SPA_LV));
+  else S.pets.filter(alive).forEach(p=>{const cd=spaLeft(p);h+=shopItem(pIcon(p,false),`<span data-noi18n>${esc(p.name)}</span>`,cd>0?`Tekrar spa: ${fmtH(cd)}`:spaOn(p)?'Işıl ışıl!':'Spaya hazır',BAL.SPA_PRICE,'spa:'+p.id,cd>0||S.coins<BAL.SPA_PRICE,cd>0?fmtH(cd):null);});
+  const gl=giftLeft();
+  h+='<h3>Komşular</h3>';
+  h+=shopItem(giftImg(),'Komşuya hediye',S.level<BAL.GIFT_LV?'Komşuna kurabiye götür, albümüne bir çıkartma versin.':`Komşuna kurabiye götür, albümüne yeni bir çıkartma versin. Bugün ${gl}/${BAL.GIFT_DAY} hakkın kaldı.`,BAL.GIFT_PRICE,'gift',S.level<BAL.GIFT_LV||gl<=0||S.coins<BAL.GIFT_PRICE,S.level<BAL.GIFT_LV?lockLbl(BAL.GIFT_LV):null);
   // free coins and real-money purchases are separate sections ("Reklamsız" is paid, so it is never under a "free" header)
   h+='<h3>Ücretsiz altın</h3>';
   h+=shopItem(IC.tv,'Reklam izle',`+30 altın. Bugün ${5-S.ads}/5 hakkın kaldı.`,0,'ad',S.ads>=5,'İzle');
   h+='<h3>Satın alımlar</h3>';
   h+=shopItem(IC.gem,'Elmas paketleri',`Elmasın: ${S.gems||0}`,0,'iap',false,'Gör');
   if(!S.noAds)h+=shopItem(IC.tv,'Reklamsız','Oyun aralarında çıkan reklamları kalıcı olarak kaldırır. Ödüllü reklamlar isteğe bağlı kalır.',0,'iap',false,'Gör');
-  h+=`<p class="note">Altın: ${S.coins} · Mutlu dostlar (egzotikler 2 kat), görevler ve mini oyunlar altın kazandırır. Elmas: seviye atlayınca, görevlerden, başarılardan ve albümden.</p>`;
+  h+=`<p class="note">Altın: ${S.coins} · Mutlu dostlar (egzotikler 2 kat), görevler ve mini oyunlar altın kazandırır. Elmas: seviye atlayınca, görevlerden, başarılardan ve albümden; egzotik dostlar, özel duvar kâğıtları ve odaları hemen açmak için.</p>`;
   L.innerHTML=h;
   if(S.tut<99&&!S.toys.length&&S.pets.length){const b=L.querySelector(`[data-buy="${tutToy()}"]`);if(b)b.closest('.item').classList.add('pulse');}
 }
@@ -1285,7 +1374,17 @@ document.getElementById('shopList').onclick=e=>{const b=e.target.closest('[data-
   if(id==='adopt'){closeM('mShop');openAdopt(S.pets.length?'shelter':true);return;}
   if(id==='exotic'){closeM('mShop');openAdopt('exotic');return;}
   if(id==='iap'){openIAP();return;}
-  if(id==='food'){S.coins-=20;S.food+=10;}
+  if(id.startsWith('w:')){const wid=id.slice(2),r=Object.keys(WALLS).find(k=>WALLS[k].some(w=>w.id===wid)),w=r&&WALLS[r].find(x=>x.id===wid);if(!w||!roomOpen(r)||S.level<w.lv&&!wallOwned(w))return;
+    if(!wallOwned(w)){if(w.g){if((S.gems||0)<w.g||!gemOK(id))return;S.gems-=w.g;}else{if(S.coins<w.p)return;S.coins-=w.p;}S.walls.push(w.id);addXP(4);}
+    S.wall[r]=w.id;S.view=r;toast(`${w.n}: ${ROOMS[r].n} yenilendi`);}
+  else if(id.startsWith('spa:')){const p=S.pets.find(q=>q.id===id.slice(4));if(!p||!alive(p)||S.level<BAL.SPA_LV||spaLeft(p)>0||S.coins<BAL.SPA_PRICE)return;
+    S.coins-=BAL.SPA_PRICE;wake(p);p.spaAt=S.gm;p.clean=100;p.happy=clamp(p.happy+20);S.c.spa=(S.c.spa||0)+1;bond(p,4);addXP(4);S.view=p.room;S.sel=p.id;puffAt(p,'spark',10);puffAt(p,'heart',3);
+    toast(`${p.name} spadan mis gibi çıktı!`);}
+  else if(id==='gift'){if(S.level<BAL.GIFT_LV||giftLeft()<=0||S.coins<BAL.GIFT_PRICE)return;S.coins-=BAL.GIFT_PRICE;const d=dayIdx();S.giftDay={d,n:(S.giftDay&&S.giftDay.d===d?S.giftDay.n:0)+1};S.c.gift=(S.c.gift||0)+1;addXP(3);closeM('mShop');neighbourGift();}
+  else if(id==='garden_g'||id==='attic_g'){const k=id==='garden_g'?'bahce':'cati',g=id==='garden_g'?BAL.GARDEN_GEMS:BAL.ATTIC_GEMS;if((k==='bahce'?S.garden:S.attic)||S.level<ROOMS[k].lv||(S.gems||0)<g||!gemOK(id))return;
+    S.gems-=g;if(k==='bahce'){S.garden=true;addXP(10);closeM('mShop');say('Bahçe artık senin! Yukarıdaki sekmeden bahçeye geçebilirsin. Dostlar kendi kendilerine de bahçeye çıkar.');}
+    else{S.attic=true;addXP(20);closeM('mShop');S.view='cati';say('Çatı katı hazır! Tozunu aldım, minderleri serdim. Burada dostlar daha hızlı dinlenir ve evde 2 dost daha yer var. Gece olunca yuvarlak pencereden kayan yıldızlar görünür: Oyunlar\'dan Yıldız Avı\'nı dene!');}}
+  else if(id==='food'){S.coins-=20;S.food+=10;}
   else if(id==='treat'){S.coins-=25;S.treats+=3;}
   else if(id==='med'){S.coins-=25;S.meds++;}
   else if(id==='garden'){S.coins-=ROOMS.bahce.p;S.garden=true;addXP(10);closeM('mShop');say('Bahçe artık senin! Yukarıdaki sekmeden bahçeye geçebilirsin. Dostlar kendi kendilerine de bahçeye çıkar.');}
@@ -1318,8 +1417,11 @@ function maybeInterstitial(){
   // never right after something emotional: a pet out wandering, about to leave, or one that just came home
   if(S.pets.some(p=>p.state==='lost'||p.state==='leaving'||p.state==='gone_out')||Date.now()-(S.sensT||0)<BAL.INTER_SENSITIVE_MS)return;
   const now=Date.now();if(now-ADS.lastInter<180000||now-ADS.lastRew<60000)return;
-  ADS.lastInter=now;window.FlixAds.showInterstitial().catch(()=>{});
+  // at most BAL.INTER_MAX_DAY a day; the counter belongs to the local calendar date
+  const dk=localDay(),id=S.interDay&&S.interDay.d===dk?S.interDay:{d:dk,n:0};if(id.n>=BAL.INTER_MAX_DAY)return;
+  S.interDay={d:dk,n:id.n+1};ADS.lastInter=now;window.FlixAds.showInterstitial().catch(()=>{});
 }
+function localDay(){const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();}
 
 // ---- tasks hub: daily tasks + login streak, weekly goals, achievements, album
 const TASK_POOL=[
@@ -1572,8 +1674,8 @@ window.__flixGrant=(id,tx)=>{
 function priceLabel(id){if(!NATIVE)return 'Demo';const n=NAT();return (n&&n.price(id))||'…';}
 function renderIAP(){
   const ids=Object.keys(PRODUCTS).filter(id=>!(PRODUCTS[id].noads&&S.noAds));
-  document.getElementById('iapBody').innerHTML=`<p style="font-size:14px;margin-bottom:6px">Elmaslar Egzotik dükkandaki dostlar için kullanılır. Seviye atlayınca ve görevlerden de elmas kazanırsın. Elmasın: <b>${S.gems||0}</b></p>`+
-    ids.map(id=>{const k=PRODUCTS[id];return `<div class="item"><img src="${k.noads?IC.tv:IC.gem}" alt=""><div class="d"><b>${k.noads?'Reklamsız':k.g+' elmas'}</b>${k.tag?` <span class="rar" style="background:#ffcd75">${k.tag}</span>`:''}<br><small>${k.noads?'Oyun aralarında çıkan reklamlar kalkar. Ödüllü reklamlar isteğe bağlı kalır. Tek seferlik.':'Egzotik dükkanda harcanır'}</small></div><button data-pack="${id}">${priceLabel(id)}</button></div>`;}).join('')+
+  document.getElementById('iapBody').innerHTML=`<p style="font-size:14px;margin-bottom:6px">Elmaslar egzotik dostlar, özel duvar kâğıtları ve odaları hemen açmak için kullanılır. Seviye atlayınca ve görevlerden de elmas kazanırsın. Elmasın: <b>${S.gems||0}</b></p>`+
+    ids.map(id=>{const k=PRODUCTS[id];return `<div class="item"><img src="${k.noads?IC.tv:IC.gem}" alt=""><div class="d"><b>${k.noads?'Reklamsız':k.g+' elmas'}</b>${k.tag?` <span class="rar" style="background:#ffcd75">${k.tag}</span>`:''}<br><small>${k.noads?'Oyun aralarında çıkan reklamlar kalkar. Ödüllü reklamlar isteğe bağlı kalır. Tek seferlik.':'Egzotik dostlar, özel duvar kâğıtları ve odalar için'}</small></div><button data-pack="${id}">${priceLabel(id)}</button></div>`;}).join('')+
     (S.noAds?'<p class="note">Reklamsız paket aktif.</p>':'')+
     (NATIVE?'<div class="setrow"><button class="dark" data-restore="1">Satın alımları geri yükle</button></div>':'<p class="note">Web sürümü: bu bir demo, gerçek ödeme alınmaz. Uygulamada ödeme App Store üzerinden yapılır.</p>');
 }
@@ -1872,7 +1974,7 @@ function openLegal(){
   lb.innerHTML=`<h4>Özet</h4>
   <p>Paty, Flix Toys tarafından geliştirilmiştir. Oyunda hesap açılmaz; ad, e-posta, konum gibi kişisel bilgiler istenmez. Oyun ilerlemen yalnızca cihazında saklanır.</p>
   <p><b>Reklamlar:</b> Google AdMob reklamları gösterilir. Kişiselleştirilmiş reklam için önce izin istenir; Avrupa'da tercihini Ayarlar > Gizlilik Seçenekleri'nden değiştirebilirsin.</p>
-  <p><b>Satın almalar:</b> Apple App Store üzerinden yapılır; ödeme bilgilerin bize ulaşmaz. Rastgele ödül satılmaz; elmaslar yalnızca egzotik dostları doğrudan almak içindir.</p>
+  <p><b>Satın almalar:</b> Apple App Store üzerinden yapılır; ödeme bilgilerin bize ulaşmaz. Rastgele ödül satılmaz; elmaslarla yalnızca seçtiğin şey doğrudan alınır (egzotik dostlar, özel duvar kâğıtları, odaları hemen açmak).</p>
   <p><b>Bildirimler:</b> İzin verirsen hatırlatmalar cihazında oluşturulur, hiçbir sunucuya gönderilmez.</p>
   <p><b>Çocuklar:</b> Paty genel kitleye yöneliktir, özellikle çocuklara yönelik değildir. Çocuklar için ebeveyn gözetimi önerilir. Satın almalardan ve oyundan çıkan bağlantılardan önce ebeveyn kontrolü sorulur. Bilerek çocuklardan kişisel veri toplamayız.</p>
   <h4>Belgeler</h4><div class="lk">${LEGAL_LINKS.map(([n,u])=>`<button class="dark" data-url="${u}">${n} <span>↗</span></button>`).join('')}</div>
