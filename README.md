@@ -152,6 +152,8 @@ Yaş derecesi (`asc_setup.py`, Apple'ın 4+/9+/13+/16+/18+ sistemi): reklam Evet
 ## Diller
 Oyun Türkçe (varsayılan), İngilizce, Arapça (sağdan sola), Fransızca, Almanca ve İspanyolca. Dil açılış ekranından ya da Ayarlar > Dil / Language'den seçilir.
 - Çeviriler: `src/i18n_src.txt` (satır başına `Türkçe || English || العربية || Français || Deutsch || Español`; `[patterns]` altında isim ve sayı içeren cümleler). `src/build.py` bunu `src/i18n.js`'e çevirip oyuna gömer.
+- Sayılı kalıplarda çoğul: `{1|one=$1 gem|other=$1 gems}` (1. yakalanan sayıya göre biçim seçilir; EN/DE/ES one/other, FR 0-1 one, AR zero/one/two/few/many/other, TR çoğul yok). Harf içermeyen yazılar (ör. `+%20`) tabloda varsa çevrilir.
+- Font: `src/fonts/patch_pixelify.py` Pixelify Sans'ın fi/fl bağlı harflerini kapatır, 2, 5 ve C'yi ayırt edilir çizer (yamalı .woff2'ler repoda).
 - Oyun metni Türkçe yazılır. Çeviri, Flix'in konuşmalarına, bildirimlere, tuval yazılarına ve ekrandaki her yazıya uygulanır. Yeni bir yazı eklersen `i18n_src.txt`'e de ekle. Web'de `window.__paty.MISS` çevrilmemiş yazıları listeler.
 - Mağaza: 6 dilde ad, alt başlık, açıklama, anahtar kelime, IAP adları ve 6'şar dilli ekran görüntüsü (`appstore/screenshots/<dil>_N.png`).
 
