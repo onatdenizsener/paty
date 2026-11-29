@@ -396,7 +396,7 @@ const BAL={
   INTER_SENSITIVE_MS:5*60000, // no interstitial this long after a pet wandered off or came home
   GATE_HOLD_MS:3000,GATE_REMEMBER_MS:60000,RESET_HOLD_MS:3000,
   // ---- economy (balance pass, tuned with the 10,000-player simulation) ----
-  XP_BASE:40,XP_LIN:12,XP_SQ:.9, // XP to go from level l to l+1: XP_BASE + XP_LIN*l + XP_SQ*l*l
+  XP_BASE:35,XP_LIN:12,XP_SQ:.85, // XP to go from level l to l+1: XP_BASE + XP_LIN*l + XP_SQ*l*l
   PASSIVE_EVERY:30,         // a happy pet earns 1 coin per this many minutes while you play (x2 exotic, x1.5 bond 4+)...
   PASSIVE_AWAY:.25,         // ...and this share of it while the game is closed
   INTER_MAX_DAY:4,          // at most this many interstitials per local calendar day
