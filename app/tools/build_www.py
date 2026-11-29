@@ -8,6 +8,9 @@ s = src.read_text(encoding='utf-8')
 tags = '<script src="ads-config.js"></script>\n<script src="ads.js"></script>\n<script src="native-bridge.js"></script>\n<script src="flix-privacy.js"></script>\n'
 if '</head>' not in s: sys.exit('no </head> in game file')
 s = s.replace('</head>', tags + '</head>', 1)
+# The test panel is web-demo only: cut every /*@dev*/ ... /*@enddev*/ block out of the App Store / Play build and make sure nothing is left.
+s, cut = re.subn(r'/\*@dev\*/[\s\S]*?/\*@enddev\*/', '', s)
+if cut < 1 or '@dev' in s or 'data-s="day"' in s or 'devAct=(a,p)' in s: sys.exit('test panel code is still in the app build (blocks cut: %d)' % cut)
 left = re.findall(r'(?:src|href)="(https?://[^"]+)"', s) + re.findall(r'url\((https?://[^)]+)\)', s)
 if left: sys.exit('external resources still referenced: %s' % left)
 (app / 'www' / 'index.html').write_text(s, encoding='utf-8')

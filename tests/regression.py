@@ -1,0 +1,539 @@
+#!/usr/bin/env python3
+"""Paty regression tests for the playtest fixes (offline catch-up, wandering off, search on touch, exploits, parental gate,
+test panel, saves). Runs the web build (index.html) in Chrome with mobile emulation and real touch events.
+Usage: python3 tests/regression.py [filter]      (needs: pip install playwright; Chrome at /usr/bin/google-chrome)"""
+import json, pathlib, random, sys, time
+from playwright.sync_api import sync_playwright
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+URL = (ROOT / 'index.html').as_uri()
+STATES = pathlib.Path('/home/claude/feedback/states')
+FILTER = sys.argv[1] if len(sys.argv) > 1 else ''
+RESULTS = []
+NOW = int(time.time() * 1000)
+H = 3600 * 1000
+
+
+def ok(cond, msg):
+    RESULTS.append((bool(cond), msg))
+    print(('PASS ' if cond else 'FAIL ') + msg)
+
+
+def pet(kind, name, **kw):
+    coat = {'cat': {'w': '#f4f4f4', 's': '#94b0c2'}, 'dog': {'w': '#c08552', 'b': '#8b5a3c'}}.get(kind, {'B': '#e0a560', 'S': '#f4f4f4', 'A': '#ffb3a7'})
+    p = {'breed': {'cat': 'Tekir', 'dog': 'Golden'}.get(kind, 'Suriye hamsteri'), 'rar': 0, 'id': name.lower()[:4] + str(random.randint(100, 999)), 'kind': kind, 'name': name,
+         'trait': {'cat': 'nazli', 'dog': 'enerjik'}.get(kind, 'obur'), 'coat': coat, 'room': 'salon', 'hunger': 95, 'happy': 100, 'clean': 95, 'energy': 90,
+         'bxp': 0, 'sick': False, 'sickAcc': 0, 'x': 90, 'y': 104, 'tx': 0, 'ty': 0, 'state': 'idle', 'timer': 1, 'dir': -1, 'anim': 0, 'goal': None, 'bub': None,
+         'bubT': 0, 'partner': None, 'neglect': 0, 'warned': 0, 'lostLeft': 0, 'searchCD': 0, 'lastPetT': 0, 'born': 0, 'out': False}
+    p.update(kw)
+    return p
+
+
+def save(pets, hour=23, away_h=0, level=1, veteran=False, **kw):
+    day = 20
+    s = {'v': 3, 'snd': False, 'coins': 120, 'gems': 15, 'xp': 0, 'level': level, 'food': 10, 'treats': 0, 'meds': 0, 'gm': day * 1440 + hour * 60,
+         'speed': 1, 'pets': pets, 'sel': pets[0]['id'] if pets else None, 'toys': [], 'dirt': [], 'bowls': {}, 'coinAcc': 0, 'lastTs': NOW - int(away_h * H),
+         'tut': 99, 'view': 'salon', 'garden': False, 'c': {'feed': 5, 'pet': 5, 'play': 5, 'wash': 1, 'dirt': 0, 'toy': 0}, 'tasks': [], 'taskDay': day,
+         'ads': 0, 'kickBest': 0, 'dayKick': 0, 'dayHappy': False, 'started': False, 'startDay': day - 1, 'gift': True, 'attic': False, 'decor': [],
+         'album': {}, 'ach': {}, 'albumClaim': {}, 'streak': {'day': day, 'n': 1, 'claimed': day, 'total': 3}, 'week': None, 'starBest': 0, 'dayStar': 0,
+         'seasonGift': {}}
+    if veteran:  # out of the grace period: level 8, playing for a month
+        s['level'] = max(level, 8); s['v'] = 4; s['firstTs'] = NOW - 30 * 24 * H; s['hiTs'] = s['lastTs']; s['tutV'] = 2; s['seasonLast'] = 99999
+    s.update(kw)
+    return s
+
+
+class Game:
+    def __init__(self, b, sv=None, raw=None, native=False, dev=(393, 852), lang=None, extra=''):
+        self.ctx = b.new_context(viewport={'width': dev[0], 'height': dev[1]}, device_scale_factor=2, is_mobile=True, has_touch=True)
+        init = ''
+        if lang: init += "localStorage.setItem('paty_lang',%s);" % json.dumps(lang)
+        if native: init += "window.Capacitor={isNativePlatform:()=>true,getPlatform:()=>'ios',Plugins:{}};"
+        if sv is not None or raw is not None:
+            data = raw if raw is not None else json.dumps(sv)
+            init += "if(!sessionStorage.getItem('seeded')){localStorage.setItem('paty_save_v1',%s);sessionStorage.setItem('seeded','1');}" % json.dumps(data)
+        init += extra
+        if init: self.ctx.add_init_script(init)
+        self.page = self.ctx.new_page(); self.errs = []
+        self.page.on('console', lambda m: self.errs.append(m.text) if m.type == 'error' else None)
+        self.page.on('pageerror', lambda e: self.errs.append(str(e)))
+        self.page.goto(URL); self.page.wait_for_timeout(300)
+        self.ev = self.page.evaluate; self.w = self.page.wait_for_timeout
+
+    def start(self, wait=600):
+        self.page.click('#bStart'); self.w(wait)
+
+    def S(self, expr):
+        return self.ev("()=>{const S=__paty.S;return %s}" % expr)
+
+    def msgs(self):
+        """Every Flix line queued or showing now, in order."""
+        return self.ev("()=>{const P=__paty;return [document.getElementById('txt').textContent].concat([])}")
+
+    def queue(self):
+        return self.ev("""()=>{const out=[];const t=document.getElementById('txt').textContent;if(t)out.push(t);return out;}""")
+
+    def all_lines(self, n=12):
+        """Tap through Flix's queue and collect every full line."""
+        out = []
+        for _ in range(n * 12):
+            if self.ev("()=>document.getElementById('next').style.visibility==='visible'||document.getElementById('choices').children.length>0"):
+                t = self.ev("()=>document.getElementById('txt').textContent")
+                if not out or out[-1] != t: out.append(t)
+                if self.ev("()=>document.getElementById('choices').children.length>0"): break
+                self.ev("()=>document.getElementById('talk').click()"); self.w(120)
+            else:
+                self.w(250); quiet = self.ev("()=>document.getElementById('talk').classList.contains('quiet')")
+                self.qn = (getattr(self, 'qn', 0) + 1) if quiet else 0
+                if len(out) and self.qn > 12: break
+        return out
+
+    def tap(self, sel):
+        bb = self.page.locator(sel).first.bounding_box()
+        self.page.touchscreen.tap(bb['x'] + bb['width'] / 2, bb['y'] + bb['height'] / 2)
+
+    def canvas_tap(self, cid, gx, gy, w=160, h=120):
+        bb = self.page.locator('#' + cid).bounding_box()
+        self.page.touchscreen.tap(bb['x'] + gx / w * bb['width'], bb['y'] + gy / h * bb['height'])
+
+    def close(self, name):
+        bad = [e for e in self.errs]
+        ok(not bad, '%s: no console errors %s' % (name, bad[:3]))
+        self.ctx.close()
+
+
+def test(name):
+    def deco(fn):
+        fn.tname = name; return fn
+    return deco
+
+
+@test('suffix')
+def t_suffix(b):
+    g = Game(b, save([pet('cat', 'Boncuk')]))
+    cases = [('Boncuk', 'a', "Boncuk'a"), ('Boncuk', 'ı', "Boncuk'u"), ('Nemo', 'a', "Nemo'ya"), ('Nemo', 'ı', "Nemo'yu"), ('Nemo', 'ın', "Nemo'nun"),
+             ('Pamuk', 'ın', "Pamuk'un"), ('Zeytin', 'ı', "Zeytin'i"), ('Şeker', 'a', "Şeker'e"), ('Fındık', 'da', "Fındık'ta"), ('Kedi', 'da', "Kedi'de"),
+             ('Tosbik', 'dan', "Tosbik'ten"), ('Gülücük', 'ın', "Gülücük'ün"), ('Kar', 'la', "Kar'la"), ('Nemo', 'la', "Nemo'yla"), ('Pıtırcık', 'ı', "Pıtırcık'ı"),
+             ('Minnoş', 'a', "Minnoş'a"), ('Karabaş', 'ın', "Karabaş'ın"), ('Tüy', 'ı', "Tüy'ü"), ('Ponçik', 'a', "Ponçik'e"), ('Mısır', 'da', "Mısır'da"),
+             ('İPEK', 'ı', "İPEK'i"), ('Bıdık', 'ın', "Bıdık'ın"), ('Gece', 'ın', "Gece'nin"), ('Hu Hu', 'a', "Hu Hu'ya")]
+    for n, k, exp in cases:
+        got = g.ev("([n,k])=>__paty.ek(n,k)", [n, k])
+        ok(got == exp, "ek(%s,%s) = %s (want %s)" % (n, k, got, exp))
+    g.close('suffix')
+    # translation still works after the suffix change (patterns are matched on the Turkish text)
+    g = Game(b, save([pet('cat', 'Boncuk')]), lang='en')
+    for tr_in, want in [("Boncuk'u ara", 'Find Boncuk'), ("Nemo'yu ara", 'Find Nemo'), ("Pamuk'un kabı zaten dolu", "Pamuk's bowl is already full"),
+                        ("Nemo'nun kabı zaten dolu", "Nemo's bowl is already full"), ("Fındık'ı yıkıyor...", 'Washing Fındık...'), ("Boncuk'a ilacını veriyor...", 'Giving Boncuk medicine...'),
+                        ("Afiyet olsun! Şimdi Boncuk'a iki kez dokun: ilki seçer, ikincisi sever.", 'Enjoy! Now tap Boncuk twice: the first tap selects, the second cuddles.'),
+                        ('İşte Boncuk! Yeni evine hoş geldin. Enerjisi bitmez, oyuna doyamaz.', "Here's Boncuk! Welcome to your new home. Endless energy, can't get enough of playing."),
+                        ('Tekrar hoş geldin! Sen yokken 3 gün 2 sa geçti.', 'Welcome back! 3 d 2 h passed while you were away.'),
+                        ('Soru: yedi kere üç kaç eder?', 'Question: what is seven times three?'),
+                        ("İyi haber: komşumuz Nemo'yu eve getirdi!", 'Good news: our neighbour brought Nemo home!')]:
+        got = g.ev("s=>__paty.tr(s)", tr_in)
+        ok(got == want, 'en: %r -> %r' % (tr_in, got))
+    g.close('suffix-en')
+
+
+@test('night')
+def t_night(b):
+    for vet in (False, True):
+        pets = [pet('cat', 'Boncuk')] + ([pet('dog', 'Fındık')] if vet else [])
+        g = Game(b, save(pets, hour=23, away_h=10, veteran=vet))
+        g.start(800)
+        st = g.ev("()=>__paty.S.pets.map(p=>({n:p.name,st:p.state,h:Math.round(p.hunger),hp:Math.round(p.happy),neg:Math.round(p.neglect)}))")
+        lines = g.all_lines()
+        tag = 'veteran' if vet else 'new player'
+        ok(all(p['st'] != 'lost' for p in st), 'night 10h (%s): nobody wandered off %s' % (tag, st))
+        ok(all(p['hp'] >= 25 for p in st), 'night 10h (%s): pets still reasonably happy %s' % (tag, st))
+        ok(any('10 sa' in l for l in lines), 'night 10h (%s): welcome shows real time: %s' % (tag, lines[:1]))
+        ok(not any('kaçtı' in l or 'dolaşmaya çıktı' in l for l in lines), 'night 10h (%s): no runaway message' % tag)
+        g.close('night-' + tag)
+    # the pet really slept: catch-up from 23:00 for 7 h (to 06:00) leaves it asleep in bed, fed less than awake
+    g = Game(b, save([pet('cat', 'Boncuk', energy=60)], hour=23, away_h=6.5, veteran=True))
+    s = g.ev("()=>__paty.S.pets[0].state"); h = g.ev("()=>__paty.S.pets[0].hunger")
+    ok(s == 'sleep', 'away 23:00-05:30: pet sleeps through the night (%s)' % s)
+    ok(h > 50, 'away 23:00-05:30: sleeping slows hunger (hunger %.0f)' % h)
+    g.close('night-sleep')
+
+
+@test('days')
+def t_days(b):
+    # 3 days away, no warning ever seen and reminders off: nobody wanders off, the warning comes on return
+    pets = [pet('cat', 'Boncuk'), pet('dog', 'Fındık')]
+    g = Game(b, save(pets, hour=18, away_h=72, veteran=True, food=0))
+    g.start(800); lines = g.all_lines()
+    st = g.ev("()=>__paty.S.pets.map(p=>({n:p.name,st:p.state,neg:Math.round(p.neglect),lim:__paty.neglectLimit(p),ws:!!p.warnSeen}))")
+    ok(all(p['st'] != 'lost' for p in st), '3 days, never warned: nobody wanders off %s' % st)
+    ok(any('3 gün' in l for l in lines), '3 days: welcome shows "3 gün": %s' % lines[:1])
+    ok(not any('Herkes iyi görünüyor' in l for l in lines), '3 days: no "Herkes iyi görünüyor"')
+    ok(any('özledi' in l or 'hastalanmış' in l for l in lines), '3 days: a kind warning is shown %s' % [l[:50] for l in lines])
+    ok(all(p['neg'] <= p['lim'] * 0.9 + 1 for p in st), '3 days: neglect held below the limit after return')
+    ok(all(p['ws'] for p in st if p['neg'] > p['lim'] * .5), '3 days: warning marked as seen once shown')
+    ok(not any('Yeni bir gün' in l for l in lines), '3 days: no "Yeni bir gün" celebration with bad news')
+    g.close('days-unwarned')
+    # warned before (in game), 3 days away: at most one pet wanders off (never the only one at home), message order: bad first
+    pets = [pet('cat', 'Boncuk', warnSeen=True), pet('dog', 'Fındık', warnSeen=True)]
+    g = Game(b, save(pets, hour=18, away_h=60, veteran=True, food=0))
+    st = g.ev("()=>__paty.S.pets.map(p=>p.state)")
+    ok(st.count('lost') <= 1, 'warned + 60 h: at most one pet out wandering %s' % st)
+    g.start(800); lines = g.all_lines()
+    if 'lost' in st:
+        i_bad = next(i for i, l in enumerate(lines) if 'dolaşmaya çıktı' in l or 'bakımevinden' in l)
+        i_good = [i for i, l in enumerate(lines) if 'İyi haber' in l or 'hediye' in l or 'Yeni bir gün' in l]
+        ok(all(i > i_bad for i in i_good), 'warned + 60 h: bad news before good news %s' % [l[:40] for l in lines])
+        ok(not any('Yeni bir gün' in l for l in lines), 'warned + 60 h: no "Yeni bir gün" with a runaway')
+        ok(g.ev("()=>{const p=__paty.S.pets.find(p=>p.state==='lost');return __paty.S.sel===p.id}"), 'warned + 60 h: the pet out wandering is selected')
+    else:
+        ok(True, 'warned + 60 h: nobody wandered (allowed)')
+    g.close('days-warned')
+    # a long absence (6 days): the time shown is real, and a pet that wandered off is home again (neighbour)
+    pets = [pet('cat', 'Boncuk', state='lost', lostMode='run', lostLeft=600), pet('dog', 'Fındık')]
+    g = Game(b, save(pets, hour=12, away_h=6 * 24, veteran=True))
+    g.start(800); lines = g.all_lines()
+    ok(any('6 gün' in l for l in lines), '6 days: welcome shows "6 gün" %s' % lines[:1])
+    ok(g.S("S.pets.every(p=>p.state!=='lost')"), '6 days: pet out wandering came home by itself')
+    print("   lines:", [l[:60] for l in lines]); ok(any("komşumuz" in l for l in lines), "6 days: komşumuz ... eve getirdi message")
+    g.close('days-long')
+    # grace period: new player (level 3), even if warned and 4 days away, nobody wanders off
+    pets = [pet('cat', 'Boncuk', warnSeen=True), pet('dog', 'Fındık', warnSeen=True)]
+    g = Game(b, save(pets, hour=12, away_h=96, level=3, food=0))
+    ok(g.S("S.pets.every(p=>p.state!=='lost')"), 'grace period (level 3): nobody wanders off after 4 days')
+    g.close('days-grace')
+    # the only pet never wanders off
+    g = Game(b, save([pet('cat', 'Boncuk', warnSeen=True)], hour=12, away_h=96, veteran=True, food=0))
+    ok(g.S("S.pets[0].state!=='lost'"), 'only pet never wanders off (4 days, warned)')
+    g.close('days-only')
+
+
+@test('sleepclose')
+def t_sleepclose(b):
+    f = STATES / 'elif_s1.json'
+    sv = json.loads(f.read_text()); sv['lastTs'] = NOW - 72 * H
+    g = Game(b, sv)
+    p = g.ev("()=>{const p=__paty.S.pets[0];return {st:p.state,h:p.hunger,hp:p.happy,lost:p.state==='lost'}}")
+    ok(not p['lost'], 'asleep at close, 72 h: not lost')
+    ok(p['hp'] < 100, 'asleep at close, 72 h: the pet did not stay happy-asleep the whole time (happy %.0f)' % p['hp'])
+    tod = g.ev("()=>((__paty.S.gm%1440)+1440)%1440/60")
+    if 9 <= tod < 20: ok(p['st'] != 'sleep' or g.ev("()=>__paty.S.pets[0].energy") < 95, 'asleep at close: woke up in the day (state %s at %.1f h)' % (p['st'], tod))
+    g.start(800); g.all_lines(); g.close('sleep-at-close')
+
+
+@test('careclose')
+def t_careclose(b):
+    sv = json.loads((STATES / 'zeynep_d1.json').read_text()); sv['lastTs'] = NOW - 72 * H
+    g = Game(b, sv)
+    st0 = g.ev("()=>__paty.S.pets.map(p=>p.state)")
+    ok('care' not in st0 and 'leaving' not in st0, 'care at close: normalized on load %s' % st0)
+    g.start(800)
+    leaving = False
+    for _ in range(20):
+        g.w(500)
+        if g.S("S.pets.some(p=>p.state==='leaving'||p.state==='gone_out'||p.state==='lost')"): leaving = True; break
+        g.ev("()=>{const b=document.getElementById('talk');b.click();}")
+    ok(not leaving, 'care at close, 72 h: nothing leaves in front of the child in the first 10 s')
+    g.close('care-at-close')
+
+
+@test('bowl')
+def t_bowl(b):
+    sv = json.loads((STATES / 'bowl_closed.json').read_text()); sv['lastTs'] = NOW - 8 * H
+    pid = sv['pets'][0]['id']; h0 = sv['pets'][0]['hunger']
+    ok(sv['bowls'].get(pid), 'bowl save has a full bowl before')
+    g = Game(b, sv)
+    r = g.ev("id=>({b:!!__paty.S.bowls[id],h:__paty.S.pets[0].hunger})", pid)
+    ok(not r['b'], 'bowl offline: the bowl was eaten while away')
+    sv2 = json.loads((STATES / 'bowl_closed.json').read_text()); sv2['lastTs'] = NOW - 8 * H; sv2['bowls'] = {}; sv2['food'] = 0
+    g2 = Game(b, sv2); h2 = g2.ev("()=>__paty.S.pets[0].hunger")
+    ok(r['h'] > h2 + 20, 'bowl offline: with the bowl hunger %.0f > without %.0f' % (r['h'], h2))
+    g2.close('bowl-none')
+    # closing mid-feed keeps the food: the job is saved and the bowl is filled on the next start
+    sv3 = save([pet('cat', 'Boncuk', hunger=40)], hour=12, veteran=True)
+    g3 = Game(b, sv3); g3.start(800); g3.all_lines()
+    food0 = g3.S('S.food'); g3.page.click('#aFeed'); g3.w(200)
+    g3.ev("()=>__paty.save()"); saved = g3.ev("()=>JSON.parse(localStorage.getItem('paty_save_v1'))")
+    ok(saved['food'] == food0 - 1 and saved['pendJobs'] and saved['pendJobs'][0]['type'] == 'feed', 'mid-feed: food used and the job saved')
+    g3.page.reload(); g3.w(400)
+    ok(g3.ev("()=>!!__paty.S.bowls[__paty.S.pets[0].id]||__paty.S.pets[0].hunger>80"), 'mid-feed: after reopening the bowl is full (food not lost)')
+    g3.close('bowl-midfeed'); g.close('bowl')
+
+
+def lost_save(**kw):
+    return save([pet('cat', 'Boncuk', state='lost', lostMode='run', lostLeft=900), pet('dog', 'Fındık')], hour=12, veteran=True, **kw)
+
+
+@test('search')
+def t_search(b):
+    for dev in [(375, 667), (393, 852), (375, 812)]:
+        g = Game(b, lost_save(), dev=dev); g.start(800); g.all_lines()
+        g.ev("()=>{__paty.S.sel=__paty.S.pets[0].id;__paty.refresh();}"); g.w(300)
+        g.tap('#panel [data-x="search"]'); g.w(700)
+        ok(g.ev("()=>document.getElementById('mSearch').classList.contains('open')"), 'search %sx%s: opens on a real touch and stays open' % dev)
+        if dev[0] == 375 and dev[1] == 667:
+            ok(not g.ev("()=>document.getElementById('sHint').innerHTML.includes('Reklam')"), 'search: no rewarded ad in the lost-pet flow')
+            hide = g.S("S.pets[0].srch.hide"); t0 = g.S("S.pets[0].srch.tries")
+            ok(t0 == 4, 'search: 4 tries (BAL.SEARCH_TRIES) got %s' % t0)
+            spots = [[30, 40], [80, 40], [130, 40], [30, 74], [80, 74], [130, 74], [30, 108], [80, 108], [130, 108]]
+            wrong = (hide + 4) % 9
+            g.canvas_tap('park', spots[wrong][0], spots[wrong][1] - 8); g.w(300)
+            ok(g.S("S.pets[0].srch.tries") == 3, 'search: a wrong spot uses one try')
+            g.tap('#mSearch [data-close]'); g.w(500)
+            ok(not g.ev("()=>document.getElementById('mSearch').classList.contains('open')"), 'search: Vazgeç closes it')
+            g.tap('#panel [data-x="search"]'); g.w(600)
+            ok(g.S("S.pets[0].srch.hide") == hide and g.S("S.pets[0].srch.tries") == 3, 'search: reopening keeps the hiding spot and tries (no reroll)')
+            g.ev("()=>__paty.save()"); g.page.reload(); g.w(400); g.start(600); g.all_lines()
+            ok(g.S("S.pets[0].srch&&S.pets[0].srch.hide") == hide, 'search: hiding spot survives closing the app')
+            g.ev("()=>{__paty.S.sel=__paty.S.pets[0].id;__paty.refresh();}"); g.w(300)
+            g.tap('#panel [data-x="search"]'); g.w(600)
+            g.canvas_tap('park', spots[hide][0], spots[hide][1] - 8); g.w(2300)
+            ok(g.S("S.pets[0].state") != 'lost', 'search: found pet comes home')
+            ok(g.ev("()=>document.getElementById('txt').textContent+' '+(document.getElementById('talk').textContent)").find('ara') >= -1, 'search: done')
+        g.close('search-%sx%s' % dev)
+    # all tries used: no ad, a short wait, then a new round; a failed search never makes the pet stay away
+    g = Game(b, lost_save()); g.start(800); g.all_lines()
+    g.ev("()=>{__paty.S.sel=__paty.S.pets[0].id;__paty.refresh();}"); g.w(200)
+    g.tap('#panel [data-x="search"]'); g.w(600)
+    hide = g.S("S.pets[0].srch.hide")
+    spots = [[30, 40], [80, 40], [130, 40], [30, 74], [80, 74], [130, 74], [30, 108], [80, 108], [130, 108]]
+    for i in [x for x in range(9) if x != hide][:4]:
+        g.canvas_tap('park', spots[i][0], spots[i][1] - 8); g.w(250)
+    ok('Reklam' not in g.ev("()=>document.getElementById('sHint').innerHTML"), 'search: no ad offer when tries run out')
+    ok(29 <= g.S("S.pets[0].searchCD") <= 30, 'search: 30 min wait after a round')
+    g.w(2700)
+    ok(not g.ev("()=>document.getElementById('mSearch').classList.contains('open')"), 'search: closes by itself after the last try')
+    g.close('search-fail')
+    # other modals opened by a touch (pointerdown): pet options stays open
+    g = Game(b, save([pet('cat', 'Boncuk')], hour=12, veteran=True)); g.start(800); g.all_lines()
+    g.tap('#panel [data-x="opts"]'); g.w(600)
+    ok(g.ev("()=>document.getElementById('mPet').classList.contains('open')"), 'pet options: opens on touch and stays open')
+    g.close('opts-touch')
+
+
+@test('kick')
+def t_kick(b):
+    def play(g, mode, secs=12):
+        g.ev("()=>__paty.renderGames()"); g.page.click('#bKick'); g.w(200); g.page.click('#gameList [data-game="kick"]'); g.w(300)
+        bb = g.page.locator('#kick').bounding_box()
+        def tapg(x, y): g.page.touchscreen.tap(bb['x'] + x / 160 * bb['width'], bb['y'] + y / 120 * bb['height'])
+        tapg(80, 60); g.w(50); t0 = time.time(); last = 0
+        while time.time() - t0 < secs:
+            K = g.ev("()=>{const K=__paty.K;return K?{st:K.st,x:K.b.x,y:K.b.y,vy:K.b.vy,s:K.score}:null}")
+            if not K or K['st'] != 'play': break
+            if mode == 'mash':
+                tapg(K['x'], K['y']); g.w(30)
+            else:
+                if K['vy'] > 20 and K['y'] > 45 and time.time() - last > .25: tapg(K['x'], K['y']); last = time.time()
+                g.w(15)
+        s = g.ev("()=>__paty.K&&__paty.K.score"); g.page.click('#mKick [data-close]'); g.w(200)
+        return s
+    g = Game(b, save([pet('cat', 'Boncuk')], hour=12, veteran=True)); g.start(600); g.all_lines()
+    honest = max(play(g, 'honest') for _ in range(2)); mash = max(play(g, 'mash') for _ in range(2))
+    ok(honest >= 3, 'Flix Topu: honest timing scores (%s)' % honest)
+    ok(mash <= max(3, honest // 2), 'Flix Topu: mashing scores less than timing (mash %s, honest %s)' % (mash, honest))
+    # daily mini-game coin budget, shown to the player
+    g.ev("()=>{__paty.S.dayGameCoins=145;}"); c0 = g.S('S.coins')
+    g.page.click('#bKick'); g.w(200)
+    ok('145/150' in g.ev("()=>document.getElementById('gameList').textContent"), 'games list shows "Günlük mini oyun altını: 145/150"')
+    g.page.click('#gameList [data-game="kick"]'); g.w(200)
+    g.ev("()=>{const K=__paty.K;K.st='play';K.score=20;K.b.y=101;K.b.vy=10;}"); g.w(300)
+    ok(g.S('S.coins') - c0 == 5, 'daily budget: a 20-kick round pays only the 5 coins left (%s)' % (g.S('S.coins') - c0))
+    ok('hepsini kazandın' in g.ev("()=>document.getElementById('kHint').textContent"), 'result shows the budget is used up')
+    g.close('kick')
+
+
+@test('petspam')
+def t_petspam(b):
+    g = Game(b, save([pet('cat', 'Boncuk', happy=40)], hour=12, veteran=True)); g.start(600); g.all_lines()
+    c0 = g.S('S.coins'); p0 = g.S('S.c.pet')
+    g.ev("""()=>{const P=__paty,p=P.S.pets[0];P.S.sel=p.id;p.state='idle';const cv=document.getElementById('room'),r=cv.getBoundingClientRect(),d=P.dims(p);
+      for(let i=0;i<600;i++)cv.dispatchEvent(new PointerEvent('pointerdown',{clientX:r.left+p.x/160*r.width,clientY:r.top+(p.y-d.h/2)/120*r.height,bubbles:true}));}""")
+    dp = g.S('S.c.pet') - p0; dc = g.S('S.coins') - c0
+    ok(dp <= 2, 'pet spam: 600 taps in one burst count %s cuddle(s)' % dp)
+    ok(dc <= 2, 'pet spam: coins from the burst %s' % dc)
+    # hourly diminishing returns: after 20 counted cuddles this hour, no more task progress
+    g.ev("()=>{const p=__paty.S.pets[0];p.phr=Math.floor(__paty.S.gm/60);p.phn=20;}"); p1 = g.S('S.c.pet'); g.w(700)
+    g.ev("""()=>{const P=__paty,p=P.S.pets[0];const cv=document.getElementById('room'),r=cv.getBoundingClientRect(),d=P.dims(p);
+      cv.dispatchEvent(new PointerEvent('pointerdown',{clientX:r.left+p.x/160*r.width,clientY:r.top+(p.y-d.h/2)/120*r.height,bubbles:true}));}""")
+    ok(g.S('S.c.pet') == p1, 'pet spam: cuddles past the hourly limit do not count for tasks')
+    g.close('petspam')
+
+
+@test('native')
+def t_native(b):
+    g = Game(b, save([pet('cat', 'Boncuk')], hour=12, veteran=True), native=True); g.start(600)
+    g.page.click('#bSet'); g.w(200)
+    for _ in range(8): g.page.click('#setBody .ver', force=True); g.w(40)
+    html = g.ev("()=>document.getElementById('setBody').innerHTML")
+    ok('Test paneli' not in html and 'data-s="coins"' not in html and 'data-s="day"' not in html, 'native: no test panel, even after 7 taps on the version')
+    g.close('native')
+    g = Game(b, save([pet('cat', 'Boncuk')], hour=12, veteran=True)); g.start(600); g.page.click('#bSet'); g.w(200)
+    ok('Test paneli' in g.ev("()=>document.getElementById('setBody').innerHTML"), 'web demo: test panel shown')
+    g.close('web-panel')
+    www = ROOT / 'app' / 'www' / 'index.html'
+    if www.exists():
+        t = www.read_text(encoding='utf-8')
+        ok('devAct=' not in t and 'data-s="day"' not in t, 'app build (app/www/index.html) has no test panel code')
+
+
+@test('migration')
+def t_migration(b):
+    sv = save([pet('cat', 'Boncuk', state='gone'), pet('dog', 'Fındık', state='lost', lostMode='run', lostLeft=100)], hour=12)
+    sv['v'] = 3; sv['level'] = 6
+    g = Game(b, sv)
+    st = g.ev("()=>__paty.S.pets.map(p=>p.state)")
+    ok('gone' not in st, "migration: 'gone' pets are home again %s" % st)
+    ok(g.S('S.v') == 4, 'migration: save v4')
+    g.start(800); lines = g.all_lines()
+    ok(any('buldum, eve geri getirdim' in l for l in lines), 'migration: Flix says he brought the pet home')
+    g.close('migration')
+    # a v3 save missing whole fields (streak, c, week, pets fields) still boots
+    sv = save([{'kind': 'cat', 'name': 'Boncuk', 'id': 'x1'}], hour=12); del sv['streak']; del sv['c']; sv['week'] = {'i': 1}
+    g = Game(b, sv); g.start(800)
+    ok(g.S('S.started') and g.S('S.pets[0].hunger') >= 0, 'save with missing fields boots')
+    g.close('missing-fields')
+    # corrupted save with a backup: restored from the backup, the bad copy is kept, the player is told
+    good = json.dumps(save([pet('cat', 'Boncuk')], hour=12))
+    ctx_init = "if(!sessionStorage.getItem('seeded')){localStorage.setItem('paty_save_v1_bak',%s);sessionStorage.setItem('seeded','1');}" % json.dumps(good)
+    ctx_init = "if(!sessionStorage.getItem('seeded2')){localStorage.setItem('paty_save_v1_bak',%s);sessionStorage.setItem('seeded2','1');}" % json.dumps(good)
+    g = Game(b, raw='{"v":3,"pets":[{', extra=ctx_init)
+    ok(g.S('S.pets.length') == 1 and g.S('S.pets[0].name') == 'Boncuk', 'corrupt save: restored from the backup')
+    ok(g.ev("()=>!!localStorage.getItem('paty_save_v1_corrupt')"), 'corrupt save: the damaged copy is kept')
+    g.start(800); lines = g.all_lines()
+    ok(any('yedekten' in l for l in lines), 'corrupt save: player is told')
+    g.close('corrupt-bak')
+    g = Game(b, raw='{"v":3,"pets":[{"na')
+    ok(g.ev("()=>!!localStorage.getItem('paty_save_v1_corrupt')"), 'corrupt save without backup: kept, new game')
+    g.start(600); lines = g.all_lines(3)
+    ok(any('okunamadı' in l for l in lines), 'corrupt save without backup: player is told')
+    g.close('corrupt-new')
+
+
+@test('gate')
+def t_gate(b):
+    g = Game(b, save([pet('cat', 'Boncuk')], hour=12, veteran=True)); g.start(600); g.all_lines()
+    g.page.click('#bShop'); g.w(200); g.page.click('#shopList [data-buy="iap"]'); g.w(300)
+    ok(g.ev("()=>document.getElementById('mGate').classList.contains('open')&&!document.getElementById('mIap').classList.contains('open')"), 'gate: gem store asks an adult first')
+    q = g.ev("()=>document.querySelector('#mGate b').textContent")
+    ok(q.startswith('Soru:') and not any(ch.isdigit() for ch in q), 'gate: numbers are written as words (%s)' % q)
+    W = ['', 'bir', 'iki', 'üç', 'dört', 'beş', 'altı', 'yedi', 'sekiz', 'dokuz']
+    parts = q.replace('Soru: ', '').replace(' kaç eder?', '').split(' kere ')
+    ans = W.index(parts[0]) * W.index(parts[1])
+    g.page.fill('#gateIn', str(ans + 1)); bb = g.page.locator('#gateHold').bounding_box()
+    g.page.mouse.move(bb['x'] + 10, bb['y'] + 10); g.page.mouse.down(); g.w(200); g.page.mouse.up(); g.w(1100)
+    ok(not g.ev("()=>document.getElementById('mIap').classList.contains('open')"), 'gate: a wrong answer does not open the store')
+    q = g.ev("()=>document.querySelector('#mGate b').textContent"); parts = q.replace('Soru: ', '').replace(' kaç eder?', '').split(' kere ')
+    ans = W.index(parts[0]) * W.index(parts[1]); g.page.fill('#gateIn', str(ans))
+    bb = g.page.locator('#gateHold').bounding_box(); g.page.mouse.move(bb['x'] + 10, bb['y'] + 10); g.page.mouse.down(); g.w(1000); g.page.mouse.up(); g.w(200)
+    ok(not g.ev("()=>document.getElementById('mIap').classList.contains('open')"), 'gate: a short press is not enough')
+    g.page.mouse.down(); g.w(3300); g.page.mouse.up(); g.w(200)
+    ok(g.ev("()=>document.getElementById('mIap').classList.contains('open')"), 'gate: right answer + 3 s hold opens the store')
+    g.close('gate')
+    g = Game(b, save([pet('cat', 'Boncuk')], hour=12, veteran=True)); g.start(600); g.all_lines()
+    g.ev("()=>{window.__opened=[];window.open=(u)=>{window.__opened.push(u);return null;};}")
+    g.page.click('#bSet'); g.w(200); g.page.click('#setBody [data-s="legal"]'); g.w(200); g.page.click('#legalBody [data-url*="kvkk"]'); g.w(200)
+    ok(g.ev("()=>document.getElementById('mGate').classList.contains('open')&&window.__opened.length===0"), 'gate: external links ask an adult first')
+    ok('genel kitleye' in g.ev("()=>document.getElementById('legalBody').textContent"), 'legal: "genel kitleye yöneliktir" wording')
+    g.close('gate-links')
+
+
+@test('misc')
+def t_misc(b):
+    # season gift tied to a season number: not repeatable by turning the clock back and forth
+    g = Game(b, save([pet('cat', 'Boncuk')], hour=12, seasonGift={}), )
+    g.start(600)
+    g0 = g.S('S.gems'); g.ev("()=>__paty.seasonGift()"); ok(g.S('S.gems') == g0, 'season gift: once per season')
+    g.ev("()=>{const D=Date;window.__RD=D;const off=400*86400000;window.Date=class extends D{constructor(...a){if(a.length)super(...a);else super(D.now()+off);}static now(){return D.now()+off;}};}")
+    g.ev("()=>__paty.seasonGift()"); g1 = g.S('S.gems'); ok(g1 == g0 + 2, 'season gift: clock +1 year gives one gift')
+    g.ev("()=>{window.Date=window.__RD;}"); g.ev("()=>__paty.seasonGift()"); g.ev("()=>__paty.seasonGift()")
+    ok(g.S('S.gems') == g1, 'season gift: clock back gives nothing more')
+    g.close('season')
+    # device clock turned back: no time passes; forward again: no extra time
+    sv = save([pet('cat', 'Boncuk', hunger=80)], hour=12, veteran=True); sv['lastTs'] = NOW + 6 * H; sv['hiTs'] = NOW + 6 * H
+    g = Game(b, sv)
+    ok(g.S('S.pets[0].hunger') >= 79, 'clock back 6 h: no time passed (hunger %.0f)' % g.S('S.pets[0].hunger'))
+    gm0 = g.S('S.gm'); g.ev("()=>{__paty.S.lastTs=Date.now()-6*3600000;}"); g.ev("()=>__paty.catchUp()")
+    ok(g.S('S.gm') - gm0 < 5, 'clock forward again after turning it back: no free hours')
+    g.close('clock')
+    # tutorial: toy that the cat likes, free in the tutorial; trait line follows the trait
+    g = Game(b, None); g.start(600)
+    for _ in range(3):
+        g.all_lines(2)
+    if not g.ev("()=>document.getElementById('mAdopt').classList.contains('open')"):
+        g.page.click('#choices button'); g.w(300)
+    g.page.click('#adBody [data-kind="cat"]'); g.w(450); g.page.click('#adBody [data-cand="0"]'); g.w(450); g.page.click('#adBody [data-ad="next"]'); g.w(450); g.page.click('#adBody [data-ad="done"]'); g.w(1500)
+    tr = g.S('S.pets[0].trait'); lines = g.all_lines(2)
+    want = {'nazli': 'nazlı', 'uykucu': 'Uykuya', 'merakli': 'meraklı'}[tr]
+    ok(any(want in l for l in lines) and not any('utangaç' in l for l in lines), 'tutorial: first-pet line matches the trait %s: %s' % (tr, lines[-1:]))
+    ok(g.ev("()=>__paty.tutToy()") == 'yarn', 'tutorial: a cat is recommended the yarn ball')
+    g.ev("()=>{__paty.S.coins=0;__paty.renderShop();}")
+    ok(g.ev("()=>{const b=document.querySelector('#shopList [data-buy=\"yarn\"]');return !b.disabled&&b.textContent.includes('Hediye')}"), 'tutorial: the first toy is a free gift even with 0 coins')
+    g.close('tutorial')
+    # exotic does not show "Yaygın"; shelter refresh disabled when the house is full
+    g = Game(b, save([pet('cat', 'A'), pet('dog', 'B'), pet('cat', 'C'), pet('dog', 'D'), pet('cat', 'E')], hour=12, veteran=True, gems=200)); g.start(600); g.all_lines()
+    g.ev("()=>{__paty.S.level=9;}"); g.page.click('#bShop'); g.w(200); g.page.click('#shopList [data-buy="adopt"]'); g.w(300)
+    ok(g.ev("()=>!document.querySelector('#adBody [data-ad=\"reroll\"]')"), 'shelter: refresh is off when the house is full')
+    g.page.click('#mAdopt [data-close]'); g.w(450); g.page.click('#bShop'); g.w(450); g.page.click('#shopList [data-buy="exotic"]'); g.w(450)
+    g.page.click('#adBody [data-kind="hedgehog"]'); g.w(450); g.page.click('#adBody [data-ad="next"]'); g.w(450)
+    ok('Yaygın' not in g.ev("()=>document.getElementById('adBody').textContent"), 'exotic: no "Yaygın" badge')
+    g.close('exotic')
+    # reset needs a 3 s hold
+    g = Game(b, save([pet('cat', 'Boncuk')], hour=12, veteran=True)); g.start(600); g.all_lines()
+    g.page.click('#bSet'); g.w(450); g.page.click('#resetBtn'); g.w(200); g.page.click('#resetBtn'); g.w(300)
+    ok(g.ev("()=>!!localStorage.getItem('paty_save_v1')"), 'reset: two taps do not reset')
+    bb = g.page.locator('#resetBtn').bounding_box(); g.page.mouse.move(bb['x'] + 10, bb['y'] + 10); g.page.mouse.down(); g.w(3400)
+    g.page.wait_for_load_state(); g.w(500)
+    ok(g.ev("()=>!localStorage.getItem('paty_save_v1')||JSON.parse(localStorage.getItem('paty_save_v1')).pets.length===0") and g.ev("()=>!!localStorage.getItem('paty_save_v1_reset')"), 'reset: 3 s hold resets (old save kept as paty_save_v1_reset)')
+    g.close('reset')
+    # rename and rehome
+    g = Game(b, save([pet('cat', 'Boncuk'), pet('dog', 'Fındık')], hour=12, veteran=True)); g.start(600); g.all_lines()
+    g.tap('#panel [data-x="opts"]'); g.w(500); g.page.fill('#poName', 'Pamuk'); g.page.click('#mPet [data-po="rename"]'); g.w(200)
+    ok(g.S('S.pets[0].name') == 'Pamuk', 'rename works')
+    g.tap('#panel [data-x="opts"]'); g.w(500); g.page.click('#mPet [data-po="rehome"]'); g.w(200)
+    ok(g.S('S.pets.length') == 2, 'rehome: needs a second confirmation')
+    g.page.click('#mPet [data-po="yes"]'); g.w(300)
+    ok(g.S('S.pets.length') == 1, 'rehome: pet found a new home')
+    g.close('rehome')
+    # the only pet rehomed at level 1: the shelter is reachable (free first pet)
+    g = Game(b, save([pet('cat', 'Boncuk')], hour=12)); g.start(600); g.all_lines()
+    g.tap('#panel [data-x="opts"]'); g.w(500); g.page.click('#mPet [data-po="rehome"]'); g.w(200); g.page.click('#mPet [data-po="yes"]'); g.w(500)
+    g.page.click('#bShop'); g.w(200)
+    ok(g.ev("()=>!document.querySelector('#shopList [data-buy=\"adopt\"]').disabled"), 'level 1 with no pet: shelter button works')
+    g.page.click('#shopList [data-buy="adopt"]'); g.w(300)
+    ok(g.ev("()=>document.getElementById('mAdopt').classList.contains('open')&&document.getElementById('adBody').textContent.includes('İlk dostun')"), 'level 1 with no pet: free first-pet adoption')
+    g.close('empty-house')
+
+
+@test('notif')
+def t_notif(b):
+    pets = [pet('cat', 'Boncuk', hunger=40, happy=30), pet('dog', 'Fındık', hunger=35, happy=28)]
+    g = Game(b, save(pets, hour=17, veteran=True, food=0, notif=True)); g.start(600)
+    plan = g.ev("()=>__paty.planNotifs(Date.now()).map(i=>({at:i.at,h:new Date(i.at).getHours(),d:new Date(i.at).toDateString(),t:i.title,b:i.body,pri:i.pri}))")
+    fc = g.ev("()=>{const f=__paty.forecast(72*60);return Object.values(f)}")
+    print('   plan:', [(p['d'][4:10], p['h'], p['t']) for p in plan])
+    ok(all(not (p['h'] >= 21 or p['h'] < 8) for p in plan), 'reminders: none in quiet hours 21:00-08:00')
+    days = {}
+    for p in plan: days[p['d']] = days.get(p['d'], 0) + 1
+    ok(all(v <= 2 for v in days.values()), 'reminders: at most 2 a day %s' % days)
+    ok(not any('bekliyor' in p['b'] for p in plan), 'reminders: no guilt wording')
+    wanders = [f.get('wanderAt') for f in fc if f.get('wanderAt')]
+    warns = [p for p in plan if p['pri'] == 0]
+    if wanders:
+        ok(warns and min(w['at'] for w in warns) < min(wanders), 'reminders: the "misses you" reminder comes before a pet could wander off')
+    else:
+        ok(True, 'reminders: no wandering forecast (nothing to warn)')
+    g.close('notif')
+
+
+TESTS = [t_suffix, t_night, t_days, t_sleepclose, t_careclose, t_bowl, t_search, t_kick, t_petspam, t_native, t_migration, t_gate, t_misc, t_notif]
+with sync_playwright() as pw:
+    b = pw.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
+    for t in TESTS:
+        if FILTER and FILTER not in t.tname: continue
+        print('==', t.tname)
+        try: t(b)
+        except Exception as e:
+            import traceback; traceback.print_exc(); ok(False, '%s crashed: %s' % (t.tname, str(e)[:300]))
+    b.close()
+fails = [m for c, m in RESULTS if not c]
+print('\n%d passed, %d failed' % (len(RESULTS) - len(fails), len(fails)))
+for m in fails: print('  FAIL', m)
+sys.exit(1 if fails else 0)

@@ -1,6 +1,6 @@
 # Paty
 
-Retro piksel evcil hayvan oyunu (Flix Toys). Oyuncu barınaktan ilk kedisini ya da köpeğini sahiplenir. Rehber Flix odaya yürüyerek gelir ve dostları besler, yıkar, onlarla oynar. Zaman gerçek saatle akar. İhmal edilen dost kaçar ve 24 saat içinde bulunmazsa kalıcı olarak gider. Barınakta nadir cinsler var, Egzotik dükkandaki dostlar elmasla alınıyor.
+Retro piksel evcil hayvan oyunu (Flix Toys). Oyuncu barınaktan ilk kedisini ya da köpeğini sahiplenir. Rehber Flix odaya yürüyerek gelir ve dostları besler, yıkar, onlarla oynar. Zaman gerçek saatle akar; oyun kapalıyken de dostlar uyur, uyanır, kaptaki mamayı yer, Flix de ara sıra mama koyar. Dostlar hiçbir zaman kalıcı olarak kaybolmaz: çok uzun süre (36 saatten fazla) ilgisiz kalan ve önceden uyarı verilen bir dost "dolaşmaya çıkabilir", ama mahallede ücretsiz aranır ve bulunamazsa ertesi gün komşular getirir. İlk 7 gün ve 5. seviyeye kadar, ayrıca evdeki tek dost için bu hiç olmaz. Barınakta nadir cinsler var, Egzotik dükkandaki dostlar elmasla alınıyor.
 
 - Web demo: `index.html` (GitHub Pages'te açılır, satın alma ve reklamlar demo olarak işaretli)
 - iOS: `app/` (Capacitor 8, `com.flixtoys.paty`, yalnızca iPhone, dikey)
@@ -12,6 +12,7 @@ Retro piksel evcil hayvan oyunu (Flix Toys). Oyuncu barınaktan ilk kedisini ya 
 | `src/index.src.html` | Sayfa iskeleti ve stiller |
 | `src/fonts/` | Pixelify Sans (SIL OFL). Oyuna gömülür, internetten hiçbir şey yüklenmez |
 | `src/build.py` | `src/` → `index.html` (tek dosya) |
+| `tests/regression.py` | Playtest düzeltmelerinin regresyon testleri (Playwright, gerçek dokunma): çevrimdışı simülasyon, dolaşma kuralları, arama, istismarlar, ebeveyn kontrolü, test paneli, kayıtlar |
 | `app/www/ads-config.js` | AdMob kimlikleri ve ayarları (boşsa Google test reklamı) |
 | `app/www/ads.js` | AdMob servisi (Flix oyunlarındaki son, düzeltilmiş sürüm) |
 | `app/www/native-bridge.js` | App Store satın almaları, geri yükleme, titreşim, yerel bildirimler |
@@ -44,7 +45,7 @@ Derleme: `python3 src/build.py` → `index.html`. Uygulama için `cd app && npm 
 - **Kitle:** Paty genel kitleye yöneliktir, özellikle çocuklara değil (Flix Toys politikası). Reklamlar Google'ın **G** içerik sınırıyla istenir (`maxAdContentRating: 'General'`); çocuk etiketleri (TFCD/TFUA) kapalı.
 - **ATT metni** 6 dilde, **SKAdNetwork** listesi Google'ın güncel listesi (50+1 kimlik, 30 Ocak 2026).
 - **Ödüllü reklam:** Ödül yalnızca AdMob'un ödül sinyalinden sonra verilir.
-- **Ara reklam:** Mini oyundan ya da aramadan sonra çıkar. Eğitimde hiç çıkmaz, 3 dakikada en fazla 1 kez gösterilir, ödüllü reklamdan sonraki 1 dakika içinde gösterilmez, "Reklamsız" alındıysa hiç çıkmaz. Banner yok.
+- **Ara reklam:** Yalnızca mini oyundan sonra çıkar. Kayıp dost aramasında hiç reklam yok (ödüllü "+1 hak" da kaldırıldı); bir dost dolaşmadayken ya da dolaşıp döndükten sonraki 5 dakika içinde ara reklam çıkmaz. Eğitimde hiç çıkmaz, 3 dakikada en fazla 1 kez gösterilir, ödüllü reklamdan sonraki 1 dakika içinde gösterilmez, "Reklamsız" alındıysa hiç çıkmaz. Banner yok.
 
 **iOS ve TestFlight**
 - **Xcode 27 / iOS 27 SDK** (Nisan 2027'den itibaren yükleme için zorunlu). İş akışları GitHub'ın `xcode-27` görüntüsünde çalışır, en yeni kararlı `Xcode_27*.app`'i seçer, yoksa ya da SDK 27 değilse durur; arşivdeki `DTSDKName` log'a yazılır.
@@ -55,8 +56,12 @@ Derleme: `python3 src/build.py` → `index.html`. Uygulama için `cd app && npm 
 
 **İnceleme**
 - Egzotik dükkan elmasla çalışıyor. Barınağı yenilemek altınla yapılıyor (altın satın alınamaz), böylece gerçek parayla rastgele ödül ("loot box") yok. Olasılıklar yine de barınakta yazıyor.
-- Test paneli uygulamada gizli: Ayarlar'da sürüm yazısına 7 kez dokununca açılıyor. Uygulamada altın, elmas ya da seviye vermiyor.
-- Bildirim izni eğitimden sonra, açıklama yapılarak soruluyor.
+- Test paneli App Store derlemesinde yok: `app/tools/build_www.py` `/*@dev*/ … /*@enddev*/` arasını kesip atıyor ve kalırsa build'i durduruyor; kod kalsa bile `NATIVE` derlemede hiç gösterilmiyor. Panel yalnızca web demosunda var.
+- **Ebeveyn kontrolü:** Elmas / Reklamsız mağazası ve oyundan çıkan her bağlantı (yasal sayfalar, e-posta) öncesinde: yazıyla yazılmış bir çarpma sorusu + düğmeyi 3 saniye basılı tutma (6 dilde).
+- **Kitle:** Uygulama içi metin gizlilik politikasıyla aynı: genel kitleye yönelik, çocuklar için ebeveyn gözetimi önerilir.
+- Bildirim izni eğitimden sonra, açıklama yapılarak soruluyor. Bildirimler nazik dilli, günde en fazla 2, 21:00-08:00 arası hiç yok; bir dostun dolaşmaya çıkabileceği durumda önceden "seni özledi" hatırlatması gider.
+
+**Denge:** Tüm denge sayıları `src/game.js` içindeki `BAL` nesnesinde (çevrimdışı simülasyon, ihmal sınırı, koruma süresi, arama, sevme sınırı, mini oyun altın tavanı, bildirimler, saat oynatma).
 
 ## Yayın adımları
 

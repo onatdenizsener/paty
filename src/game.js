@@ -320,27 +320,106 @@ function blip(f=660,d=.07,type='square',v=.05){if(!S||!S.snd)return;try{AC=AC||n
   const t=AC.currentTime;o.start(t);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.stop(t+d+.02);}catch(e){}}
 const jingle=ns=>ns.forEach((n,i)=>setTimeout(()=>blip(n,.09),i*90));
 
+// ================= BALANCE =================
+// Every tuning number for care, absence, wandering off, search, petting, mini-games, notifications and the clock lives here.
+// Times are game minutes (= real minutes at normal speed) unless the name says MS (milliseconds).
+const BAL={
+  CATCHUP_STEP:5,           // offline simulation step
+  CATCHUP_SIM_MAX:72*60,    // the longest absence simulated step by step; a longer one only moves the clock (pets keep their state)
+  OFFLINE_COINS_MAX:60,     // the most passive coins one absence can bring (also caps device clock jumps)
+  SLEEP_HUNGER:.08,AWAKE_HUNGER:.2, // hunger lost per minute asleep / awake
+  SLEEP_CLEAN:.4,           // sleeping pets get dirty this much slower
+  AWAY_HAPPY:.5,            // happiness drops this much slower while the game is closed
+  SICK_AFTER:120,           // minutes awake and very dirty before a pet gets sick
+  SITTER_EVERY:12*60,       // while you are away Flix fills an empty bowl from your food stock at most this often per pet (0 = never)
+  SITTER_HUNGER:30,         // ...when the pet's hunger is below this
+  NEGLECT_LIMIT:36*60,      // minutes of real neglect (unhappy AND hungry/dirty/sick) before a pet may wander off (x trait patience)
+  NEGLECT_BOND:60,          // extra minutes per bond level above 1 (bond perk "1 saat daha uzun dayanır")
+  NEGLECT_HOLD:.9,          // after an absence and whenever wandering is not allowed, neglect is held at this share of the limit
+  WARN1:.5,WARN2:.8,        // in-game warnings at these shares of the limit
+  GRACE_DAYS:7,GRACE_LEVEL:5, // no pet wanders off before the player has played GRACE_DAYS days AND reached GRACE_LEVEL
+  RETURN_AFTER:24*60,       // a pet that wandered off is brought home by a neighbour after this, for free
+  SEARCH_TRIES:4,SEARCH_CD:30, // search: tries per round (+1 with bond 3), wait after a round without luck
+  NOTIF_HORIZON:72*60,      // how far ahead the reminders are planned
+  NOTIF_WARN_LEAD:6*60,     // the gentle "misses you" reminder comes at least this long before a pet could wander off
+  NOTIF_MAX_DAY:2,QUIET_FROM:21,QUIET_TO:8, // at most 2 reminders a day, none between 21:00 and 08:00
+  PET_GAP_MS:600,           // a pet counts one cuddle per 0.6 s (hearts still show for every tap)
+  PET_HOUR_FULL:20,         // cuddles per pet per hour that give full joy, coins and task progress
+  PET_LATE_JOY:.25,PET_COIN_CHANCE:.2,
+  KICK_TAP_CD_MS:180,KICK_MISS_LOCK_MS:250,KICK_RISE_VY:-30, // Flix Topu: tap cooldown, lockout after a mashed/missed tap, ball must be falling
+  KICK_ROUND_MAX:40,STAR_ROUND_MAX:50,GAME_COIN_DAY:150, // mini-game coins per round and per day (both games together)
+  CLOCK_BACK_RESET:3*1440,  // if the device clock is this far behind the latest time seen, trust the device clock again
+  INTER_SENSITIVE_MS:5*60000, // no interstitial this long after a pet wandered off or came home
+  GATE_HOLD_MS:3000,GATE_REMEMBER_MS:60000,RESET_HOLD_MS:3000,
+};
+
+// ================= TURKISH SUFFIXES =================
+// ek(name,'a') Boncuk'a / Nemo'ya · 'ı' Boncuk'u / Nemo'yu · 'ın' Boncuk'un / Nemo'nun · 'da' Boncuk'ta / Nemo'da · 'dan' · 'la' Boncuk'la / Nemo'yla
+// Vowel harmony follows the last vowel; d becomes t after a voiceless consonant (f s t k ç ş h p); a name that ends in a vowel takes y/n.
+const TR_V='aıoueiöüAIOUEİÖÜâîûÂÎÛ';
+function ek(name,kind){
+  const s=String(name||'').trim(),low=s.replace(/I/g,'ı').replace(/İ/g,'i').toLowerCase();
+  let v='e';for(let i=low.length-1;i>=0;i--){const c=low[i];if('aıoueiöüâîû'.includes(c)){v=c==='â'?'a':c==='î'?'i':c==='û'?'u':c;break;}}
+  const back='aıou'.includes(v),four=v==='a'||v==='ı'?'ı':v==='e'||v==='i'?'i':v==='o'||v==='u'?'u':'ü',two=back?'a':'e';
+  const last=low.slice(-1),vowelEnd=!!last&&'aıoueiöüâîû'.includes(last),hard=!!last&&'fstkçşhp'.includes(last);
+  const sfx={a:(vowelEnd?'y':'')+two,ı:(vowelEnd?'y':'')+four,ın:(vowelEnd?'n':'')+four+'n',da:(hard?'t':'d')+two,dan:(hard?'t':'d')+two+'n',la:(vowelEnd?'y':'')+'l'+two}[kind];
+  return s+"'"+(sfx||'');
+}
+
 // ================= STATE =================
-const KEY='paty_save_v1';
+const KEY='paty_save_v1',KEY_BAK='paty_save_v1_bak',KEY_BAD='paty_save_v1_corrupt';
 let S=null;
 function fresh(){const n=new Date();
-  return {v:2,snd:true,coins:20,gems:5,xp:0,level:1,food:10,treats:0,meds:0,gm:n.getHours()*60+n.getMinutes(),speed:1,pets:[],sel:null,toys:[],dirt:[],bowls:{},
-    coinAcc:0,lastTs:Date.now(),tut:0,view:'salon',garden:false,c:{feed:0,pet:0,play:0,wash:0,dirt:0,toy:0},tasks:[],taskDay:-1,ads:0,kickBest:0,dayKick:0,dayHappy:false,started:false,
-    attic:false,decor:[],album:{},ach:{},albumClaim:{},streak:{day:-9,n:0,claimed:-1,total:0},week:null,starBest:0,dayStar:0,seasonGift:{}};}
+  return {v:4,snd:true,coins:20,gems:5,xp:0,level:1,food:10,treats:0,meds:0,gm:n.getHours()*60+n.getMinutes(),speed:1,pets:[],sel:null,toys:[],dirt:[],bowls:{},
+    coinAcc:0,lastTs:Date.now(),hiTs:Date.now(),firstTs:Date.now(),tut:0,tutV:2,view:'salon',garden:false,c:{feed:0,pet:0,play:0,wash:0,dirt:0,toy:0},tasks:[],taskDay:-1,ads:0,kickBest:0,dayKick:0,dayHappy:false,started:false,
+    attic:false,decor:[],album:{},ach:{},albumClaim:{},streak:{day:-9,n:0,claimed:-1,total:0},week:null,starBest:0,dayStar:0,seasonGift:{},seasonLast:null,dayGameCoins:0};}
+const PET_DEF={breed:'',rar:0,room:'salon',hunger:55,happy:70,clean:80,energy:75,bxp:0,sick:false,sickAcc:0,x:90,y:100,tx:0,ty:0,state:'idle',timer:1,dir:-1,anim:0,goal:null,bub:null,bubT:0,
+  partner:null,neglect:0,warned:0,lostLeft:0,searchCD:0,lastPetT:0,born:0,out:false};
+const num=(v,d)=>typeof v==='number'&&isFinite(v)?v:d;
+// Any save (v2, v3, v4 or one with missing fields) is completed with defaults, so a missing field never stops the game from starting.
 // v2 saves (1.0) are migrated in place: everything the player owns stays (pets, toys, garden, level, coins, gems).
 function migrate(s){
-  if(s.v===3)return s;
-  s.v=3;s.attic=!!s.attic;s.decor=s.decor||[];s.album=s.album||{};s.ach=s.ach||{};s.albumClaim=s.albumClaim||{};
-  s.streak=s.streak||{day:-9,n:0,claimed:-1,total:0};s.week=s.week||null;s.starBest=s.starBest||0;s.dayStar=s.dayStar||0;s.seasonGift=s.seasonGift||{};
-  s.c=Object.assign({feed:0,pet:0,play:0,wash:0,dirt:0,toy:0},s.c||{});
+  const f=fresh(),was=s.v,had={tutV:s.tutV,firstTs:s.firstTs,seasonLast:s.seasonLast,hiTs:s.hiTs};
+  if(was!==3&&was!==4){s.v=3;s.attic=!!s.attic;s._migrated=true;}
+  for(const k in f)if(s[k]===undefined||(s[k]===null&&f[k]!==null))s[k]=f[k];
+  ['decor','pets','toys','dirt','tasks'].forEach(k=>{if(!Array.isArray(s[k]))s[k]=[];});
+  ['album','ach','albumClaim','seasonGift','bowls'].forEach(k=>{if(!s[k]||typeof s[k]!=='object'||Array.isArray(s[k]))s[k]={};});
+  ['coins','gems','xp','food','treats','meds','gm','coinAcc','ads','kickBest','dayKick','starBest','dayStar','dayGameCoins'].forEach(k=>{s[k]=Math.max(0,num(s[k],f[k]));});
+  if(!isFinite(s.lastTs))s.lastTs=Date.now();if(!isFinite(had.hiTs))s.hiTs=s.lastTs;
+  s.streak=Object.assign({day:-9,n:0,claimed:-1,total:0},s.streak&&typeof s.streak==='object'?s.streak:{});
+  s.c=Object.assign({feed:0,pet:0,play:0,wash:0,dirt:0,toy:0},s.c&&typeof s.c==='object'?s.c:{});
   ['task','star','adopt','found','kickTotal','claimW'].forEach(k=>{if(s.c[k]==null)s.c[k]=0;});
-  s.c.adopt=Math.max(s.c.adopt,(s.pets||[]).length);
-  (s.pets||[]).forEach(p=>{const k=albumKey(p.kind,p.breed);if(k)s.album[k]=2;});
-  s.level=Math.max(1,s.level|0);s.xp=Math.max(0,Math.min(s.xp|0,xpNeed(s.level)-1));
-  s._migrated=true;
+  if(s.week&&(!Array.isArray(s.week.goals)))s.week=null;
+  s.tasks=s.tasks.filter(t=>t&&TASK_POOL.some(x=>x.k===t.k));
+  s.pets=s.pets.filter(p=>p&&typeof p==='object').map(p=>{p=Object.assign({},PET_DEF,p);
+    if(!SP[p.kind])p.kind='cat';if(!TR[p.trait])p.trait=SP[p.kind].tr[0];if(!p.id)p.id=Math.random().toString(36).slice(2,9);
+    if(!p.name)p.name=SP[p.kind].names[0];if(!p.coat||typeof p.coat!=='object')p.coat=SP[p.kind].coats[0];if(!p.breed)p.breed=SP[p.kind].n;
+    ['hunger','happy','clean','energy'].forEach(k=>{p[k]=clamp(num(p[k],PET_DEF[k]));});['bxp','neglect','lostLeft','searchCD','sickAcc'].forEach(k=>{p[k]=Math.max(0,num(p[k],0));});
+    delete p._pt;delete p.toyRef;return p;});
+  s.c.adopt=Math.max(s.c.adopt,s.pets.length);
+  if(was!==3&&was!==4)s.pets.forEach(p=>{const k=albumKey(p.kind,p.breed);if(k)s.album[k]=2;});
+  s.level=clamp(s.level|0,1,MAXLV);s.xp=Math.max(0,Math.min(s.xp|0,xpNeed(s.level)-1));
+  if(was!==4){
+    // 1.1: pets are never lost for good. A pet that "didn't come back" in an old save is home again; Flix tells the player.
+    s.pets.forEach(p=>{if(p.state==='gone'){s._backHome=(s._backHome||[]).concat(p.name);Object.assign(p,{state:'idle',hunger:70,happy:70,clean:70,energy:70,neglect:0,warned:0,lostLeft:0,sick:false,room:'salon',out:false});}});
+    if(!had.firstTs){const days=Math.max(0,(s.gm/1440|0)-(s.startDay==null?(s.gm/1440|0):s.startDay));s.firstTs=Date.now()-days*864e5;}
+    if(had.seasonLast==null){const id=seasonId();s.seasonLast=Object.keys(s.seasonGift||{}).length?(s.seasonGift[season()+new Date().getFullYear()]?id:id-1):null;}
+    if(!had.tutV){if(s.tut>=11&&s.tut<99)s.tut++;s.tutV=2;} // one tutorial line was added after the toy step
+    s.v=4;}
   return s;}
-function load(){try{const r=localStorage.getItem(KEY);if(r){const s=JSON.parse(r);if(s&&(s.v===2||s.v===3))return migrate(s);}}catch(e){}return null;}
-function save(){if(!S)return;S.lastTs=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S,(k,v)=>k==='toyRef'?undefined:v));}catch(e){}}
+// Load the save. A save that cannot be read is never silently replaced: it is kept under KEY_BAD, the last good copy (KEY_BAK, written
+// at every start) is used if there is one, and Flix tells the player what happened.
+let LOAD_NOTE=null;
+function parseSave(r){const s=JSON.parse(r);if(!s||typeof s!=='object'||Array.isArray(s)||!(s.v>=2&&s.v<=4))throw new Error('bad save');return migrate(s);}
+function load(){let r=null;try{r=localStorage.getItem(KEY);}catch(e){return null;}if(!r)return null;
+  try{const s=parseSave(r);try{localStorage.setItem(KEY_BAK,r);}catch(e){}return s;}
+  catch(e){try{localStorage.setItem(KEY_BAD,r);}catch(e2){}
+    try{const b=localStorage.getItem(KEY_BAK);if(b){const s=parseSave(b);LOAD_NOTE='bak';return s;}}catch(e3){}
+    LOAD_NOTE='new';return null;}}
+const saveJSON=()=>JSON.stringify(S,(k,v)=>k==='toyRef'||(k[0]==='_'&&k!=='_backHome')?undefined:v);
+function save(){if(!S)return;const now=Date.now();S.lastTs=now;S.hiTs=Math.max(S.hiTs||0,now);
+  S.pendJobs=(F.job?[F.job]:[]).concat(F.jobs).filter(j=>j.type==='feed'||j.type==='med').map(j=>({type:j.type,pet:j.pet}));
+  try{localStorage.setItem(KEY,saveJSON());}catch(e){}}
 
 const clamp=(v,a=0,b=100)=>Math.max(a,Math.min(b,v));
 const rnd=a=>a[Math.floor(Math.random()*a.length)];
@@ -426,7 +505,13 @@ function msgText(m){return typeof m.text==='function'?m.text():m.text;}
 function clearHL(){document.querySelectorAll('.pulse').forEach(e=>e.classList.remove('pulse'));}
 function advance(){if(!D.cur)return;const m=D.cur;D.cur=null;clearHL();chEl.innerHTML='';if(m.after)m.after();}
 function flixWants(){return D.q.length>0||!!D.cur||(S.tut>0&&S.tut<99)||!!F.job||F.jobs.length>0;}
-function idleSpot(){return S.view==='salon'?[60+Math.random()*12,96]:S.view==='cati'?[74+Math.random()*14,100]:[72+Math.random()*16,100];}
+// Flix waits at the spot farthest from the pets in the room, so he never stands in front of them while he talks.
+function idleSpot(){
+  const y=S.view==='salon'?94:98,cands=S.view==='salon'?[24,62,112]:[22,74,128];
+  const ps=S.pets.filter(p=>alive(p)&&p.room===S.view&&(hab(p)==='floor'||(hab(p)==='cage'&&p.out)));
+  if(!ps.length)return [cands[1]+Math.random()*8,y];
+  let best=cands[0],bd=-1;cands.forEach(cx=>{const d=Math.min(...ps.map(p=>Math.abs(p.x-cx)));if(d>bd){bd=d;best=cx;}});
+  return [best+Math.random()*6-3,y];}
 function flixEnter(room){F.room=room;F.x=-18;F.y=100;F.dir=1;F.state='walk';[F.tx,F.ty]=idleSpot();blip(880,.04);setTimeout(()=>blip(1175,.05),70);}
 function moveF(dt,sp=46){const dx=F.tx-F.x,dy=F.ty-F.y,d=Math.hypot(dx,dy),s=sp*dt;if(Math.abs(dx)>.5)F.dir=dx>0?1:-1;
   if(d<=s){F.x=F.tx;F.y=F.ty;return true;}F.x+=dx/d*s;F.y+=dy/d*s;return false;}
@@ -438,7 +523,8 @@ function flixTick(dt){
   if(!F.job&&F.jobs.length&&S.started)startJob(F.jobs.shift());
   if(F.job){jobTick(dt);return;}
   if(F.state==='walk'){if(moveF(dt)){F.state='idle';F.linger=0;}}
-  else if(F.state==='idle'){if(!want){F.linger+=dt;if(F.linger>2.2){F.state='out';F.dir=1;}}else F.linger=0;}
+  else if(F.state==='idle'){if(!want){F.linger+=dt;if(F.linger>2.2){F.state='out';F.dir=1;}}else{F.linger=0;
+      F.look=(F.look||0)+dt;if(F.look>1.5){F.look=0;if(S.pets.some(p=>alive(p)&&p.room===S.view&&hab(p)==='floor'&&Math.abs(p.x-F.x)<18)){const [nx,ny]=idleSpot();if(Math.abs(nx-F.x)>20){F.tx=nx;F.ty=ny;F.state='walk';}}}}}
   else if(F.state==='out'){F.x+=50*dt;F.dir=1;if(F.x>180)F.state='off';}
 }
 
@@ -551,7 +637,7 @@ function dlgTick(dt){
   } else {
     talkEl.classList.add('quiet');nextEl.style.visibility='hidden';
     if(F.job){const p=S.pets.find(q=>q.id===F.job.pet);whoEl.textContent='Flix';
-      txtEl.textContent=p?tr({feed:`${p.name} için mama hazırlıyor...`,wash:hab(p)==='tank'?'Akvaryumu temizliyor...':hab(p)==='terra'?'Teraryumu temizliyor...':hab(p)==='cage'?'Kafesi temizliyor...':`${p.name}'i yıkıyor...`,play:`${p.name} ile oynuyor...`,med:`${p.name}'e ilacını veriyor...`}[F.job.type]):'';}
+      txtEl.textContent=p?tr({feed:`${p.name} için mama hazırlıyor...`,wash:hab(p)==='tank'?'Akvaryumu temizliyor...':hab(p)==='terra'?'Teraryumu temizliyor...':hab(p)==='cage'?'Kafesi temizliyor...':`${ek(p.name,'ı')} yıkıyor...`,play:`${p.name} ile oynuyor...`,med:`${ek(p.name,'a')} ilacını veriyor...`}[F.job.type]):'';}
     else if(F.state==='walk'){whoEl.textContent='Flix';txtEl.textContent=tr('Flix geliyor...');}
     else{whoEl.textContent=tr(S.view==='salon'?'Salon':'Bahçe');txtEl.textContent=ticker();}
   }
@@ -579,11 +665,44 @@ function statusText(p){
 }
 
 // ================= SIMULATION =================
+// ---- wandering off: generous, warned, never permanent, never the only pet ----
+const neglectLimit=p=>BAL.NEGLECT_LIMIT*tm(p,'patience')+BAL.NEGLECT_BOND*(bondLv(p)-1);
+const inGrace=()=>S.level<BAL.GRACE_LEVEL||Date.now()-(S.firstTs||Date.now())<BAL.GRACE_DAYS*864e5;
+const othersHome=p=>S.pets.some(q=>q!==p&&home(q)&&q.state!=='lost');
+// A pet may wander off only after the player was warned about it (in the game, or by a reminder), never in the grace period,
+// and never if it is the only pet at home.
+const canWander=p=>!inGrace()&&!!p.warnSeen&&othersHome(p);
+function warnPet(p,lvl){const h=hab(p);
+  if(S.ev)return; // during an absence the warning is shown in the welcome-back messages instead
+  say(lvl<2?`${p.name} biraz üzgün, seni özledi. Ona mama koyup biraz sevgi verelim mi?`:
+    isBox(h)?`${p.name} çok üzgün, yuvası da bakım istiyor. Ona hemen bakalım, yoksa bakımevinden yardım isteyeceğim.`:
+    h==='cage'?`${p.name} durmadan pencereye bakıyor. Ona hemen bakalım, yoksa dolaşmaya çıkabilir!`:
+    `${p.name} çok üzgün, kapıya bakıp duruyor. Ona hemen bakalım, yoksa dolaşmaya çıkabilir!`,{urgent:true,onShow:()=>{p.warnSeen=true;}});
+  blip(220,.25,'triangle',.07);}
+function wanderOff(p){const h=hab(p);
+  p.state='lost';p.lostLeft=BAL.RETURN_AFTER;p.room='salon';p.out=false;p.lostMode=isBox(h)?'shelter':'run';p.srch=null;p.searchCD=0;p.goal=null;S.sensT=Date.now();
+  if(S.ev){S.ev.push({k:p.lostMode,p});return;}
+  if(S.sel!==p.id)S.sel=p.id;
+  say(isBox(h)?`${p.name} için bakımevinden yardım istedim, orada iyi bakılıyor. Panelden ücretsiz geri getirebilirsin.`:
+    `${p.name} dolaşmaya çıktı! Merak etme, birlikte bulacağız: panelde "Mahallede ara"ya bas. Bulamazsak komşular onu yarın getirir.`,{urgent:true});
+  jingle([523,440,392]);}
+// A pet comes home: found in the search, brought back from the care centre, or (when time runs out) brought by a neighbour. Always free.
+function comeHome(p,how){const h=hab(p);
+  Object.assign(p,{state:'idle',timer:1,room:'salon',hunger:Math.max(p.hunger,how==='found'?45:60),happy:Math.max(p.happy,60),clean:Math.max(p.clean,how==='found'?45:60),energy:Math.max(p.energy,55),
+    neglect:0,warned:0,warnSeen:false,lostLeft:0,searchCD:0,srch:null,goal:null,out:false});delete p.lostMode;S.sensT=Date.now();
+  if(isBox(h)){const b=boxOf(p);p.x=b.x+b.w/2;p.y=b.y+b.h-3;}
+  else if(!S.ev&&h==='cage'){p.out=true;p.x=WINDOW.x;p.y=WINDOW.y;const [x,y]=perchPos(p);goAny(p,x,y,'home');S.winOpen=1.5;}
+  else if(!S.ev){p.x=EXIT.salon.front[0];p.y=EXIT.salon.front[1];goTo(p,86,104,null);S.doorOpen=1.6;S.doorRoom='salon';}
+  if(S.ev){S.ev.push({k:'back',p});return;}
+  if(how==='neighbor'){say(isBox(h)?`İyi haber: bakımevi ${ek(p.name,'ı')} eve getirdi!`:`İyi haber: komşumuz ${ek(p.name,'ı')} eve getirdi!`,{urgent:true});jingle([523,659,784]);}
+}
+// Pets sleep through the night (a night owl wakes at night once rested); by day they wake up rested.
+const wakeOk=p=>p.trait==='gece'?(isNight()?p.energy>=60:p.energy>=99):(!isNight()&&p.energy>=95);
 function decay(p,gm){
   if(!alive(p))return;
   const sl=p.state==='sleep',gard=p.room==='bahce',h=hab(p);
-  p.hunger=clamp(p.hunger-gm*(sl?.08:.2)*tm(p,'hungerDecay')*rate(p,'h'));
-  p.clean=clamp(p.clean-gm*.09*rate(p,'c')*(gard?1.3:1));
+  p.hunger=clamp(p.hunger-gm*(sl?BAL.SLEEP_HUNGER:BAL.AWAKE_HUNGER)*tm(p,'hungerDecay')*rate(p,'h'));
+  p.clean=clamp(p.clean-gm*.09*rate(p,'c')*(gard?1.3:1)*(sl?BAL.SLEEP_CLEAN:1));
   p.energy=clamp(p.energy+(sl?gm*.42*tm(p,'sleepGain')*(p.room==='cati'?1.5:1):-gm*.13*tm(p,'energyDecay')*rate(p,'e')*(p.sick?1.5:1)));
   let hd=.1;if(p.hunger<30)hd+=.15;if(p.clean<30)hd+=.08;if(p.energy<15)hd+=.06;if(p.sick)hd+=.15;
   if(h==='floor')hd+=S.dirt.filter(d=>d.room===p.room).length*.02;
@@ -596,22 +715,20 @@ function decay(p,gm){
   hd*=Math.pow(.95,Math.min(4,decorIn(isBox(h)||h==='cage'?'salon':p.room)));
   if(bondLv(p)>=5)hd*=.85;
   hd*=tm(p,'happyDecay')*rate(p,'hp');
+  if(S.ev)hd*=BAL.AWAY_HAPPY; // while the game is closed pets miss you, but gently
   if(!sl)p.happy=clamp(p.happy-gm*hd);
-  if(p.clean<15&&!p.sick){p.sickAcc+=gm;if(p.sickAcc>120){p.sick=true;p.sickAcc=0;
-    if(S.ev)S.ev.push(`${p.name} hastalandı`);else say(`${p.name} hastalandı! Uzun süre kirli kaldı. Mağazadan ilaç alalım, ben veririm.`,{urgent:true});}}
+  if(p.clean<15&&!p.sick&&!sl){p.sickAcc+=gm;if(p.sickAcc>BAL.SICK_AFTER){p.sick=true;p.sickAcc=0;
+    if(S.ev)S.ev.push({k:'sick',p});else say(`${p.name} hastalandı! Uzun süre kirli kaldı. Mağazadan ilaç alalım, ben veririm.`,{urgent:true});}}
   else if(p.clean>=15)p.sickAcc=Math.max(0,p.sickAcc-gm);
   const bad=p.happy<25&&(p.hunger<25||p.clean<25||p.sick);
   p.neglect=bad?p.neglect+gm:Math.max(0,p.neglect-gm*3);
-  const limit=180*tm(p,'patience')+60*(bondLv(p)-1);
-  if(p.neglect>limit*.35&&p.warned<1){p.warned=1;if(!S.ev){
-    say(isBox(h)?`${p.name} çok mutsuz, ${h==='tank'?'akvaryum':'teraryum'} da kirli... Böyle giderse onu daha iyi bakılacağı bir yere vermem gerekecek!`:
-      h==='cage'?`${p.name} durmadan pencereye bakıyor... İlgilenmezsek uçup gidebilir!`:`${p.name} çok mutsuz, kapıya bakıp duruyor... İhtiyaçlarına bakmazsak evden kaçabilir!`,{urgent:true});
-    blip(220,.25,'triangle',.07);}}
-  if(p.neglect<10)p.warned=0;
-  if(p.neglect>limit&&!sl&&p.state!=='care'){
-    if(isBox(h)||S.ev){p.state='lost';p.lostLeft=1440;p.room='salon';p.out=false;p.lostMode=isBox(h)?'shelter':'run';
-      if(S.ev)S.ev.push(isBox(h)?`${p.name} bakımevine emanet edildi`:`${p.name} evden kaçtı`);
-      else{say(`${p.name}'e iyi bakamadık... Onu ${h==='tank'?'akvaryum dükkanına':'egzotik hayvan bakımevine'} emanet ettim. 24 saat içinde geri alabilirsin.`,{urgent:true});jingle([523,392,330,262]);}}
+  const limit=neglectLimit(p);
+  if(p.neglect>limit*BAL.WARN1&&p.warned<1){p.warned=1;warnPet(p,1);}
+  if(p.neglect>limit*BAL.WARN2&&p.warned<2){p.warned=2;warnPet(p,2);}
+  if(p.neglect<10){p.warned=0;p.warnSeen=false;}
+  if(p.neglect>limit){
+    if(sl||p.state==='care'||!canWander(p))p.neglect=limit*BAL.NEGLECT_HOLD; // sad but safe at home
+    else if(isBox(h)||S.ev)wanderOff(p);
     else if(h==='cage'){p.out=true;goAny(p,WINDOW.x,WINDOW.y,'leave');p.state='leaving';}
     else{const [x,y]=EXIT[p.room].front;goTo(p,x,y,'leave');p.state='leaving';}
   }
@@ -619,10 +736,7 @@ function decay(p,gm){
 function simGame(gm){
   S.gm+=gm;if(S.tut<99)return;
   S.pets.forEach(p=>{decay(p,gm);
-    if(p.state==='lost'){p.lostLeft-=gm;if(p.searchCD>0)p.searchCD-=gm;
-      if(p.lostLeft<=0){p.state='gone';if(S.ev)S.ev.push(`${p.name} geri dönmedi`);
-        else{say(`${p.name} geri dönmedi... Onu kaybettik. Duvara fotoğrafını astım. Diğer dostlarımıza daha iyi bakalım, olur mu?`,{urgent:true});jingle([392,330,262,196]);}
-        if(S.sel===p.id){const n=S.pets.find(alive);S.sel=n?n.id:null;}}}
+    if(p.state==='lost'){p.lostLeft-=gm;if(p.searchCD>0)p.searchCD-=gm;if(p.lostLeft<=0)comeHome(p,'neighbor');}
   });
   const hp=S.pets.filter(p=>alive(p)&&p.happy>60).reduce((a,p)=>a+(SP[p.kind].ex?2:1)*(bondLv(p)>=4?1.5:1),0);
   S.coinAcc+=gm*hp/30;if(S.coinAcc>=1){const n=Math.floor(S.coinAcc);S.coins+=n;S.coinAcc-=n;}
@@ -709,10 +823,8 @@ function updatePet(p,dt){
       if(p.timer<=0){const c=p.kind==='fennec'?3:1;if(Math.random()<.6){S.coins+=c;puffAt(p,'coin',1);if(vis)blip(1200,.05);}p.happy=clamp(p.happy+5);p.state='idle';p.timer=1.5;}break;
     case 'social':case 'treat':case 'stare':p.timer-=dt;if(p.timer<=0){p.state='idle';p.timer=1.5+Math.random()*2;}break;
     case 'care':p.dir=hab(p)==='floor'?(F.x>p.x?1:-1):p.dir;if(!F.job||F.job.pet!==p.id){if(!F.jobs.some(j=>j.pet===p.id)){p.state='idle';p.timer=1;}}break;
-    case 'sleep':if(p.energy>=99||(!isNight()&&p.trait!=='gece'&&p.energy>=95)||(p.trait==='gece'&&isNight()&&p.energy>=60)){p.state='idle';p.timer=1;}break;
-    case 'gone_out':p.timer-=dt;if(p.timer<=0){p.state='lost';p.lostMode='run';p.lostLeft=1440;p.searchCD=0;p.room='salon';p.out=false;
-      say(h==='cage'?`Eyvah! ${p.name} açık pencereden uçup gitti! 24 saat içinde onu bulmalıyız. Paneldeki "Ara" butonuna bas!`:
-        `Eyvah! ${p.name} kaçtı! Kapıya kayıp ilanı astım. 24 saat içinde onu bulmamız lazım. Paneldeki "Ara" butonuna bas!`,{urgent:true});jingle([523,392,330,262]);}break;
+    case 'sleep':if(wakeOk(p)){p.state='idle';p.timer=1;}break;
+    case 'gone_out':p.timer-=dt;if(p.timer<=0)wanderOff(p);break;
   }
 }
 
@@ -747,14 +859,11 @@ function drawSalon(){
   R(126,24,26,52,'#1a1c2c');
   if(open){R(128,26,22,50,'#38b764');R(128,26,22,12,sky);R(128,58,22,18,'#257179');R(128,26,5,50,'#8b5a3c');}
   else{R(128,26,22,50,'#b13e53');R(131,29,16,18,'#8e2f42');R(131,53,16,18,'#8e2f42');R(145,50,3,3,'#ffcd75');}
-  // lost posters on the door, memorials under the window
-  let li=0,mi=0;
+  // "have you seen me?" posters on the door while a pet is out wandering
+  let li=0;
   S.pets.forEach(p=>{
     if(p.state==='lost'&&p.lostMode!=='shelter'&&li<2&&!open){const px=130,py=29+li*24;R(px,py,18,22,'#f4f4f4');R(px+2,py+2,14,3,'#b13e53');
       const s=petSpr(p,'A'),k=s.rows[0].length>14?.75:1;ctx.save();ctx.translate(px+9-s.rows[0].length*k/2,py+19-s.rows.length*k);ctx.scale(k,k);drawSpr(ctx,s.rows,s.map,0,0,false);ctx.restore();li++;}
-    else if(p.state==='gone'){const px=28+mi*20,py=44;R(px,py,18,18,'#8b5a3c');R(px+2,py+2,14,14,'#94b0c2');
-      const s=petSpr(p,'Z'),k=s.rows[0].length>14?.75:1;ctx.save();ctx.translate(px+9-s.rows[0].length*k/2,py+16-s.rows.length*k);ctx.scale(k,k);drawSpr(ctx,s.rows,s.map,0,0,false);ctx.restore();
-      R(px+13,py,5,1,'#1a1c2c');R(px+14,py+1,4,1,'#1a1c2c');R(px+15,py+2,3,1,'#1a1c2c');mi++;}
   });
   R(BED.x-20,BED.y-7,40,9,'#5d275d');R(BED.x-17,BED.y-5,34,5,'#b55088');R(BED.x-20,BED.y+2,40,2,'#3e1a3e');R(BED.x-20,BED.y-9,40,2,'#7a3a7a');
   // lamp
@@ -810,6 +919,8 @@ function drawCageFront(){
 }
 // ---- seasons (real calendar) and small events
 function season(){const m=new Date().getMonth();return m===11||m<2?'winter':m<5?'spring':m<8?'summer':'autumn';}
+// A number that grows by 1 every season (December belongs to the next year's winter). The season gift is tied to it.
+function seasonId(){const d=new Date(),m=d.getMonth();return (d.getFullYear()+(m===11?1:0))*4+(m===11||m<2?0:m<5?1:m<8?2:3);}
 function seasonEvent(){const d=new Date(),m=d.getMonth(),day=d.getDate();if((m===11&&day>=15)||(m===0&&day<=6))return 'newyear';if((m===9&&day>=24)||(m===10&&day<=2))return 'halloween';return null;}
 function weather(t,c,x0,y0,w,h){const se=season();c=c||ctx;
   if(se==='winter')for(let i=0;i<26;i++){const x=x0+((i*37+t*6*(1+i%3))%w),y=y0+((i*53+t*(12+i%4*3))%h);c.fillStyle='#f4f4f4';c.fillRect(Math.round(x),Math.round(y),1,1);}
@@ -982,9 +1093,10 @@ function petBox(p){const d=dims(p);return {x0:p.x-d.w/2-2,x1:p.x+d.w/2+2,y0:p.y-
 cv.addEventListener('pointerdown',ev=>{
   if(!S.started)return;
   const r=cv.getBoundingClientRect(),x=(ev.clientX-r.left)/r.width*160,y=(ev.clientY-r.top)/r.height*120;
-  if((F.state==='idle'||F.state==='job')&&F.room===S.view&&Math.abs(F.x-x)<16&&y>F.y-44&&y<F.y+3&&D.cur){talkEl.click();return;}
   const di=S.dirt.findIndex(d=>d.room===S.view&&Math.abs(d.x+2-x)<6&&Math.abs(d.y-y)<6);
   if(di>=0){S.dirt.splice(di,1);S.coins++;S.c.dirt++;addXP(1);puff(x,y-3,'coin');blip(1200,.05);refresh();return;}
+  // a pet under Flix gets the tap (cuddle); Flix himself only takes taps that hit no pet
+  const flixHit=(F.state==='idle'||F.state==='job')&&F.room===S.view&&Math.abs(F.x-x)<16&&y>F.y-44&&y<F.y+3&&D.cur;
   let hit=S.pets.filter(p=>p.room===S.view&&alive(p)).sort((a,b)=>(hab(b)==='floor')-(hab(a)==='floor')||b.y-a.y).find(p=>{const b=petBox(p);return x>b.x0&&x<b.x1&&y>b.y0&&y<b.y1;});
   if(!hit&&S.view==='salon'){
     const inB=b=>x>b.x&&x<b.x+b.w&&y>b.y&&y<b.y+b.h;
@@ -993,15 +1105,21 @@ cv.addEventListener('pointerdown',ev=>{
     if(grp.length){const i=grp.findIndex(p=>p.id===S.sel);hit=grp[(i+1)%grp.length];if(i>=0&&grp.length===1)hit=grp[0];}
   }
   if(hit){if(S.sel===hit.id){wake(hit);petIt(hit);}else{S.sel=hit.id;blip(740,.04);}refresh();return;}
+  if(flixHit){talkEl.click();return;}
   const p=sel();if(p&&alive(p)&&hab(p)==='floor'&&p.room===S.view&&y>84&&!['sleep','care'].includes(p.state)){goTo(p,x,y,null);blip(600,.03);}
 });
+// Cuddles: every tap shows hearts, but a pet counts one cuddle per PET_GAP_MS, and after PET_HOUR_FULL cuddles in an hour they give
+// less joy and no coins or task progress. Bond and XP come at most every 1.5 s. (Timers live outside the save.)
+const PT=new Map();const ptOf=p=>{let t=PT.get(p.id);if(!t){t={c:-1e9,b:-1e9};PT.set(p.id,t);}return t;};
 function petIt(p){
-  haptic(15);
-  p.happy=clamp(p.happy+4*tm(p,'petJoy'));p.lastPetT=S.gm;puffAt(p,'heart',1);blip(1046,.06);S.c.pet++;
-  if(!p._pt||performance.now()-p._pt>1500){bond(p,1);addXP(1);p._pt=performance.now();}
-  if(bondLv(p)>=6&&p.gemDay!==dayIdx()){p.gemDay=dayIdx();S.gems=(S.gems||0)+1;toast(`${p.name} sana 1 elmas getirdi!`);jingle([988,1318]);}
-  if(Math.random()<.2){S.coins++;puffAt(p,'coin',1);}
+  haptic(15);puffAt(p,'heart',1);blip(1046,.06);
   if(hab(p)==='floor'&&(p.state==='idle'||p.state==='walk')){p.state='idle';p.timer=1.4;p.goal=null;}
+  const t=ptOf(p),now=performance.now();if(now-t.c<BAL.PET_GAP_MS)return;t.c=now;
+  const hr=Math.floor(S.gm/60);if(p.phr!==hr){p.phr=hr;p.phn=0;}p.phn=(p.phn||0)+1;const full=p.phn<=BAL.PET_HOUR_FULL;
+  p.happy=clamp(p.happy+4*tm(p,'petJoy')*(full?1:BAL.PET_LATE_JOY));p.lastPetT=S.gm;
+  if(full){S.c.pet++;if(Math.random()<BAL.PET_COIN_CHANCE){S.coins++;puffAt(p,'coin',1);}}
+  if(now-t.b>1500){bond(p,1);addXP(1);t.b=now;}
+  if(bondLv(p)>=6&&p.gemDay!==dayIdx()){p.gemDay=dayIdx();S.gems=(S.gems||0)+1;toast(`${p.name} sana 1 elmas getirdi!`);jingle([988,1318]);}
 }
 
 // ================= ACTIONS =================
@@ -1010,7 +1128,7 @@ function need(p){if(!S.pets.length){say('Önce bir dost sahiplenmelisin!');retur
   if(p.room!==S.view)S.view=p.room;return true;}
 const pending=(p,type)=>(F.job&&F.job.pet===p.id&&F.job.type===type)||F.jobs.some(j=>j.pet===p.id&&j.type===type);
 document.getElementById('aFeed').onclick=()=>{const p=sel();if(!need(p))return;
-  if(S.bowls[p.id]||pending(p,'feed')){toast(hab(p)==='floor'?`${p.name}'in kabı zaten dolu`:'Yemi zaten verildi');return;}
+  if(S.bowls[p.id]||pending(p,'feed')){toast(hab(p)==='floor'?`${ek(p.name,'ın')} kabı zaten dolu`:'Yemi zaten verildi');return;}
   if(p.hunger>92){toast(`${p.name} şu an tok`);bubble(p,'heart',1);return;}
   if(S.food<=0){say('Mama bitti! Mağazadan mama paketi alabilirsin.',{urgent:true});blip(200,.15);return;}
   S.food--;S.c.feed++;addXP(3);bond(p,2);flixDo('feed',p);haptic(25);
@@ -1035,17 +1153,16 @@ const pimg={};function pIcon(p,z){const coat=p.kind==='chameleon'?chamCoat(p):p.
 const fmtH=m=>{m=Math.max(0,m);const h=Math.floor(m/60),mm=Math.floor(m%60);return h>0?`${h} sa ${mm} dk`:`${mm} dk`;};
 function renderPanel(){
   const p=sel(),many=S.pets.length>4;
-  const chips=`<div class="chips ${many?'':'one'}">`+S.pets.map(q=>`<div class="pchip ${q.id===S.sel?'on':''}" data-pick="${q.id}"><img src="${pIcon(q,q.state==='gone')}" alt="">${q.state==='lost'||(alive(q)&&(q.hunger<25||q.happy<25||q.sick))?'<i class="dot"></i>':''}</div>`).join('')+'</div>';
+  const chips=`<div class="chips ${many?'':'one'}">`+S.pets.map(q=>`<div class="pchip ${q.id===S.sel?'on':''}" data-pick="${q.id}"><img src="${pIcon(q,false)}" alt="">${q.state==='lost'||(alive(q)&&(q.hunger<25||q.happy<25||q.sick))?'<i class="dot"></i>':''}</div>`).join('')+'</div>';
   let top='',ex='';
   if(!S.pets.length)top=`<div class="empty">Henüz bir dostun yok. Flix seni barınağa götürecek!</div>`;
   else if(!p)top=`<div class="phead"><div class="empty">Bir dost seç.</div>${chips}</div>`;
   else{
     const bl=bondLv(p),gold=bl>=6,hearts=[1,2,3,4,5].map(i=>`<img src="${gold?IC.heartY:i<=bl?IC.heart:IC.heartG}" alt="">`).join(''),sp=SP[p.kind];
-    top=`<div class="phead"><img src="${pIcon(p,p.state==='gone')}" alt=""><div style="min-width:0"><div class="pname"><span data-noi18n>${esc(p.name)}</span>${sp.ex?' <span class="exb">EGZOTİK</span>':''}</div><div class="ptrait">${p.rar?rarBadge(p.rar)+' ':''}${esc(p.breed||sp.n)} · ${trait(p).n} · ${p.state==='lost'?'kayıp':p.state==='gone'?'gitti':statusText(p)}</div><div class="hearts" data-x="bond">${hearts}</div></div>${chips}</div>`;
-    if(p.state==='lost'&&p.lostMode==='shelter'){const exo=!!sp.ex;top+=`<div class="lostbox">${esc(p.name)} ${hab(p)==='tank'?'akvaryum dükkanında':'bakımevinde'}. Geri almak için kalan süre: <b>${fmtH(p.lostLeft)}</b></div>`;
-      ex=`<button data-x="reclaim" ${(exo?(S.gems||0)<10:S.coins<40)?'disabled':''}>${exo?gemImg+' 10':coinImg+' 40'} · Geri al</button>`;}
-    else if(p.state==='lost'){top+=`<div class="lostbox">${esc(p.name)} kayıp! Bulmak için kalan süre: <b>${fmtH(p.lostLeft)}</b></div>`;ex=`<button data-x="search" ${p.searchCD>0?'disabled':''}>${p.searchCD>0?'Tekrar ara: '+fmtH(p.searchCD):'Mahallede ara'}</button>`;}
-    else if(p.state==='gone')top+=`<div class="lostbox" style="color:var(--mist)">${esc(p.name)} geri dönmedi. Anısı duvarda.</div>`;
+    top=`<div class="phead"><img src="${pIcon(p,false)}" alt=""><div style="min-width:0"><div class="pname"><span data-noi18n>${esc(p.name)}</span>${sp.ex?' <span class="exb">EGZOTİK</span>':''} <button data-x="opts" class="dark popt" aria-label="Dost ayarları" style="display:inline-flex;padding:0 6px;font-size:12px;vertical-align:middle">✎</button></div><div class="ptrait">${p.rar?rarBadge(p.rar)+' ':''}${esc(p.breed||sp.n)} · ${trait(p).n} · ${p.state==='lost'?'dolaşmada':statusText(p)}</div><div class="hearts" data-x="bond">${hearts}</div></div>${chips}</div>`;
+    if(p.state==='lost'&&p.lostMode==='shelter'){top+=`<div class="lostbox">${esc(p.name)} bakımevinde, iyi bakılıyor. Geri getirmek ücretsiz. Getirmezsen <b>${fmtH(p.lostLeft)}</b> sonra kendileri getirecek.</div>`;
+      ex=`<button data-x="reclaim">Geri getir</button>`;}
+    else if(p.state==='lost'){top+=`<div class="lostbox">${esc(p.name)} mahallede dolaşıyor. Bulamazsan komşular <b>${fmtH(p.lostLeft)}</b> sonra getirecek.</div>`;ex=`<button data-x="search" ${p.searchCD>0?'disabled':''}>${p.searchCD>0?'Tekrar ara: '+fmtH(p.searchCD):'Mahallede ara'}</button>`;}
     else if(p.state==='leaving'||p.state==='gone_out'){top+=`<div class="lostbox">${esc(p.name)} ${hab(p)==='cage'?'pencereye uçuyor':'kapıya doğru gidiyor'}! Hemen ilgilen!</div>`;ex=`<button data-x="stop">Durdur ve sev!</button>`;}
     else{
       const lab=hab(p)==='tank'?'Su temizliği':hab(p)==='terra'?'Teraryum':hab(p)==='cage'?'Kafes temizliği':'Temizlik';
@@ -1062,15 +1179,15 @@ panel.addEventListener('pointerdown',e=>{
   const c=e.target.closest('[data-pick]');if(c){S.sel=c.dataset.pick;const p=sel();if(p&&alive(p)&&p.room!==S.view)S.view=p.room;blip(740,.04);refresh();return;}
   const b=e.target.closest('[data-x]');if(!b||b.disabled)return;const p=sel();if(!p)return;const x=b.dataset.x;
   if(x==='search')openSearch(p);
-  if(x==='reclaim'){const ex=!!SP[p.kind].ex;if(ex?(S.gems||0)<10:S.coins<40)return;if(ex)S.gems-=10;else S.coins-=40;const bx=boxOf(p);Object.assign(p,{state:'idle',timer:1,x:bx.x+bx.w/2,y:bx.y+bx.h-3,hunger:50,happy:55,clean:60,energy:60,neglect:0,warned:0,lostLeft:0});
-    S.view='salon';say(`${p.name} evine geri döndü! Bu sefer yuvasını temiz tutalım.`,{urgent:true});jingle([523,659,784]);}
+  if(x==='opts'){openPetOpts(p);return;}
+  if(x==='reclaim'&&p.state==='lost'){comeHome(p,'reclaim');S.view='salon';say(`${p.name} evine geri döndü! Seni çok özlemiş.`,{urgent:true});jingle([523,659,784]);}
   if(x==='med'){if(S.meds<=0){say('İlacımız yok. Mağazadan ilaç alabilirsin.',{urgent:true});return;}if(pending(p,'med'))return;S.meds--;flixDo('med',p);}
   if(x==='treat'){S.treats--;wake(p);if(hab(p)==='floor'){p.state='treat';p.timer=1.8;}p.hunger=clamp(p.hunger+10);p.happy=clamp(p.happy+15*tm(p,'foodJoy'));puffAt(p,'heart',2);jingle([784,988]);addXP(2);bond(p,4);}
   if(x==='move'){const to=b.dataset.to;if(!to||!roomOpen(to))return;wake(p);toRoom(p,to,()=>{p.state='idle';p.timer=2;});S.view=to;}
   if(x==='bond'){const bl=bondLv(p),nx=BOND_T[bl];
     say(tr(`${p.name} ile bağ: ${bl}/5`)+(bl>=6?' ('+tr('Can dostu')+')':'')+'. '+BOND_PERKS.slice(2,bl+1).map(tr).join(' · ')+(nx!=null?'. '+tr(`Sonraki bağ seviyesine ${Math.ceil(nx-p.bxp)} puan.`)+' '+tr(BOND_PERKS[bl+1])+'.':'.'),{urgent:true,raw:true});return;}
-  if(x==='stop'){if(hab(p)==='cage'){const [px,py]=perchPos(p);goAny(p,px,py,'home');}else{p.state='idle';p.timer=2;p.goal=null;}
-    p.neglect=Math.max(0,p.neglect-90);petIt(p);say(`Son anda yetiştin! Ama ${p.name}'in ihtiyaçlarına hemen bakmalısın.`,{urgent:true});}
+  if(x==='stop'&&(p.state==='leaving'||p.state==='gone_out')){if(hab(p)==='cage'){const [px,py]=perchPos(p);goAny(p,px,py,'home');}else{p.state='idle';p.timer=2;p.goal=null;}
+    p.neglect=Math.min(p.neglect,neglectLimit(p)*.5);p.warned=1;petIt(p);say(`Son anda yetiştin! ${p.name} sana sarıldı. Şimdi ona mama koyalım, sonra biraz oynayalım.`,{urgent:true});}
   refresh();
 });
 
@@ -1101,9 +1218,17 @@ function refresh(){
 }
 
 // ================= MODALS =================
-const openM=id=>document.getElementById(id).classList.add('open');
+// Modals made by the game (parental gate, pet options) use the same look as the ones in the page.
+function mkModal(id,z){const m=document.createElement('div');m.className='modal';m.id=id;m.style.zIndex=z;m.innerHTML='<div class="box"></div>';document.body.appendChild(m);return m;}
+mkModal('mGate',30);mkModal('mPet',21);
+// A modal opened by a touch (pointerdown) must not be closed by the click the browser sends right after the same touch:
+// when a modal opens while a pointerdown is being handled, every click inside it in the next MODAL_GUARD_MS is dropped
+// (backdrop, close buttons and contents). Modals opened by a click need no guard.
+const MODAL_GUARD_MS=400;
+const openM=id=>{const m=document.getElementById(id),ev=window.event,down=!!ev&&/^(pointerdown|touchstart|mousedown)$/.test(ev.type);m._openT=down?performance.now():-1e9;m.classList.add('open');};
 const closeM=id=>document.getElementById(id).classList.remove('open');
-document.querySelectorAll('.modal').forEach(m=>m.addEventListener('click',e=>{if(e.target===m||e.target.hasAttribute('data-close')){m.classList.remove('open');if(m.id==='mKick'){const played=K&&K.played;K=null;if(played)maybeInterstitial();}if(m.id==='mSearch'){srch=null;maybeInterstitial();}if(m.id==='mStar'){const played=ST&&ST.played;ST=null;if(played)maybeInterstitial();}}}));
+document.addEventListener('click',e=>{const m=e.target.closest&&e.target.closest('.modal.open');if(m&&performance.now()-(m._openT||0)<MODAL_GUARD_MS){e.stopPropagation();e.preventDefault();}},true);
+document.querySelectorAll('.modal').forEach(m=>m.addEventListener('click',e=>{if(e.target===m||e.target.hasAttribute('data-close')){m.classList.remove('open');if(m.id==='mKick'){const played=K&&K.played;K=null;if(played)maybeInterstitial();}if(m.id==='mSearch'){srch=null;refresh();}if(m.id==='mStar'){const played=ST&&ST.played;ST=null;if(played)maybeInterstitial();}if(m.id==='mGate')gateCancel();}}));
 
 function shopItem(img,title,desc,price,id,dis,label){return `<div class="item"><img src="${img}" alt=""><div class="d"><b>${title}</b><br><small>${desc}</small></div><button data-buy="${id}" ${dis?'disabled':''}>${label||coinImg+' '+price}</button></div>`;}
 const lockLbl=lv=>`<img src="${IC.lock}" alt=""> Sv ${lv}`;
@@ -1118,7 +1243,7 @@ function renderShop(){
   h+='<h3>Oyuncaklar</h3>';
   Object.entries(TOYS).sort((x,y)=>x[1].lv-y[1].lv).forEach(([id,t])=>{const owned=S.toys.some(x=>x.id===id);const lock=S.level<t.lv&&!owned;
     const who=t.likes==='floor'?tr('Tüm yer dostları'):t.likes.map(k=>tr(SP[k].n)).join(', ');
-    h+=shopItem(url(SPR[id],MAPS[id],4,1),t.n,`${t.d} Sevenler: ${who}.`,t.p,id,owned||lock||S.coins<t.p,owned?'Evde':lock?lockLbl(t.lv):null);});
+    const free=tutFreeToy(id);h+=shopItem(url(SPR[id],MAPS[id],4,1),t.n,`${t.d} Sevenler: ${who}.`,t.p,id,owned||lock||(!free&&S.coins<t.p),owned?'Evde':lock?lockLbl(t.lv):free?'Hediye':null);});
   h+='<h3>Odalar</h3>';
   h+=shopItem(IC.house,'Bahçe','Dostlar odalar arasında gezer; köpek, tavşan ve tilki bahçede kazı yapar.',ROOMS.bahce.p,'garden',S.garden||S.level<ROOMS.bahce.lv||S.coins<ROOMS.bahce.p,S.garden?'Senin':S.level<ROOMS.bahce.lv?lockLbl(ROOMS.bahce.lv):null);
   h+=shopItem(IC.starI,'Çatı katı','Evde 2 dost daha yer açar. Dostlar orada daha hızlı dinlenir, gece kuşları bayılır. Yıldız Avı oyunu açılır.',ROOMS.cati.p,'attic',S.attic||S.level<ROOMS.cati.lv||S.coins<ROOMS.cati.p,S.attic?'Senin':S.level<ROOMS.cati.lv?lockLbl(ROOMS.cati.lv):null);
@@ -1127,7 +1252,8 @@ function renderShop(){
     h+=shopItem(decorImg(k),d.n,`${d.d} (${ROOMS[d.room].n})`,d.p,'d:'+k,owned||lock||noRoom||S.coins<d.p,owned?'Evde':lock?lockLbl(d.lv):noRoom?`<img src="${IC.lock}" alt=""> ${ROOMS[d.room].n}`:null);});
   const n=S.pets.filter(home).length,mx=maxPets();
   h+='<h3>Dostlar</h3>';
-  h+=shopItem(url(SPR.catA,MAPS.cat),'Barınak'+(S.shelterNews?' <span class="rar" style="background:#41a6f6">YENİ</span>':''),`Her gün farklı cinsler gelir, nadirler seyrek düşer. Evde ${n}/${mx} dost.`,0,'adopt',S.level<2,S.level<2?lockLbl(2):'Git');
+  const shLock=S.level<2&&S.pets.length>0;
+  h+=shopItem(url(SPR.catA,MAPS.cat),'Barınak'+(S.shelterNews?' <span class="rar" style="background:#41a6f6">YENİ</span>':''),`Her gün farklı cinsler gelir, nadirler seyrek düşer. Evde ${n}/${mx} dost.`,0,'adopt',shLock,shLock?lockLbl(2):'Git');
   const exS=sprOf('fennec',SP.fennec.coats[0],'A');
   h+=shopItem(url(exS.rows,exS.map),'Egzotik dükkan','Kirpi, tarantula, yılan, köpek balığı ve daha fazlası. Elmasla alınır.',0,'exotic',S.level<6,S.level<6?lockLbl(6):'Git');
   h+=shopItem(IC.gem,'Elmas paketleri',`Elmasın: ${S.gems||0}`,0,'iap',false,'Gör');
@@ -1136,10 +1262,11 @@ function renderShop(){
   h+=shopItem(IC.tv,'Reklam izle',`+30 altın. Bugün ${5-S.ads}/5 hakkın kaldı.`,0,'ad',S.ads>=5,'İzle');
   h+=`<p class="note">Altın: ${S.coins} · Mutlu dostlar (egzotikler 2 kat), görevler ve mini oyunlar altın kazandırır. Elmas: seviye atlayınca, görevlerden, başarılardan ve albümden.</p>`;
   L.innerHTML=h;
+  if(S.tut<99&&!S.toys.length&&S.pets.length){const b=L.querySelector(`[data-buy="${tutToy()}"]`);if(b)b.closest('.item').classList.add('pulse');}
 }
 document.getElementById('shopList').onclick=e=>{const b=e.target.closest('[data-buy]');if(!b||b.disabled)return;const id=b.dataset.buy;
   if(id==='ad'){closeM('mShop');rewardedAd().then(r=>{if(r==='rewarded'){S.coins+=30;S.ads++;jingle([784,988,1175]);toast('+30 altın');refresh();save();}});return;}
-  if(id==='adopt'){closeM('mShop');openAdopt('shelter');return;}
+  if(id==='adopt'){closeM('mShop');openAdopt(S.pets.length?'shelter':true);return;}
   if(id==='exotic'){closeM('mShop');openAdopt('exotic');return;}
   if(id==='iap'){openIAP();return;}
   if(id==='food'){S.coins-=20;S.food+=10;}
@@ -1149,7 +1276,7 @@ document.getElementById('shopList').onclick=e=>{const b=e.target.closest('[data-
   else if(id==='attic'){S.coins-=ROOMS.cati.p;S.attic=true;addXP(20);closeM('mShop');S.view='cati';
     say('Çatı katı hazır! Tozunu aldım, minderleri serdim. Burada dostlar daha hızlı dinlenir ve evde 2 dost daha yer var. Gece olunca yuvarlak pencereden kayan yıldızlar görünür: Oyunlar\'dan Yıldız Avı\'nı dene!');}
   else if(id.startsWith('d:')){const k=id.slice(2),d=DECOR[k];S.coins-=d.p;S.decor.push(k);S.view=d.room;addXP(6);toast(`${d.n} yerleşti`);}
-  else{const t=TOYS[id];S.coins-=t.p;
+  else{const t=TOYS[id];if(!t)return;if(!tutFreeToy(id)){if(S.coins<t.p)return;S.coins-=t.p;}
     if(t.hab){S.toys.push({id,room:'salon',x:0,y:0,slot:-1});toast(`${t.n} ${t.hab==='tank'?'akvaryuma':t.hab==='terra'?'teraryuma':'kafese'} kondu`);S.view='salon';}
     else{const room=S.view;const used=S.toys.filter(x=>x.room===room).map(x=>x.slot);let slot=SLOTS[room].findIndex((_,i)=>!used.includes(i));if(slot<0)slot=0;
       const [x,y]=SLOTS[room][slot];S.toys.push({id,x,y,slot,room});toast(`${t.n} ${room==='salon'?'salona':room==='cati'?'çatı katına':'bahçeye'} kondu`);}
@@ -1172,6 +1299,8 @@ function rewardedAd(){
 // at most once every 3 minutes and never within a minute of a rewarded ad.
 function maybeInterstitial(){
   if(!NATIVE||!window.FlixAds||S.noAds||S.tut<99||S.level<2)return;
+  // never right after something emotional: a pet out wandering, about to leave, or one that just came home
+  if(S.pets.some(p=>p.state==='lost'||p.state==='leaving'||p.state==='gone_out')||Date.now()-(S.sensT||0)<BAL.INTER_SENSITIVE_MS)return;
   const now=Date.now();if(now-ADS.lastInter<180000||now-ADS.lastRew<60000)return;
   ADS.lastInter=now;window.FlixAds.showInterstitial().catch(()=>{});
 }
@@ -1185,10 +1314,10 @@ const TASK_POOL=[
   {k:'star',t:n=>`Yıldız Avı'nda bugün ${n} yıldız topla`,n:20,r:25,need:()=>S.attic},
 ];
 function newDay(first){
-  S.taskDay=dayIdx();S.ads=0;S.dayKick=0;S.dayStar=0;S.dayHappy=false;
+  S.taskDay=dayIdx();S.ads=0;S.dayKick=0;S.dayStar=0;S.dayHappy=false;S.dayGameCoins=0;
   S.tasks=TASK_POOL.filter(t=>!t.need||t.need()).sort(()=>Math.random()-.5).slice(0,3).map(t=>({k:t.k,n:t.n,r:t.r,base:S.c[t.k]||0,claimed:false}));
   streakTick();weekTick();
-  if(!first)say('Yeni bir gün! Günün görevleri hazır. Tamamlarsan altın ve tecrübe kazanırsın.');
+  if(!first&&!S._bad&&!S.pets.some(p=>p.state==='lost'||p.state==='leaving'||p.state==='gone_out'))say('Yeni bir gün! Günün görevleri hazır. Tamamlarsan altın ve tecrübe kazanırsın.');
 }
 function taskProg(t){if(t.k==='kick')return S.dayKick;if(t.k==='star')return S.dayStar;if(t.k==='happy')return S.dayHappy?1:0;return (S.c[t.k]||0)-t.base;}
 // login streak: a 7-day calendar, one gift per day you open the game; a missed day starts the week over (nothing is taken away)
@@ -1329,7 +1458,7 @@ let A=null;
 const spImg=(kind,coat,sc)=>{const s=sprOf(kind,coat,'A');return url(s.rows,s.map,sc||(SP[kind].sc===1?7:5));};
 function openAdopt(mode){A={mode:mode===true?'first':mode||'shelter',step:0,kind:null,cands:null,pick:0,name:''};
   if(A.mode==='shelter'){S.shelterNews=false;if(!S.shelter||S.shelterDay!==dayIdx())newShelterDay(true);}
-  document.getElementById('adClose').style.display=A.mode==='first'?'none':'';renderAdopt();openM('mAdopt');}
+  document.getElementById('adClose').style.display=A.mode==='first'&&S.tut<99?'none':'';renderAdopt();openM('mAdopt');}
 function firstCands(kind){const commons=BREEDS[kind].filter(b=>b.r===0).sort(()=>Math.random()-.5);
   return SP[kind].tr.map((t,i)=>{const b=commons[i%commons.length];return {kind,trait:t,coat:b.coat,breed:b.n,rar:0};});}
 function exoCands(kind){return SP[kind].tr.map((t,i)=>{const ci=i%SP[kind].coats.length;return {kind,trait:t,coat:SP[kind].coats[ci],breed:`${SP[kind].n} (${SP[kind].vn[ci]})`,rar:0};});}
@@ -1337,7 +1466,7 @@ function renderAdopt(){
   const B=document.getElementById('adBody'),T=document.getElementById('adTitle');
   if(A.step===2){const c=A.cands[A.pick];
     const cost=A.mode==='first'?'':A.mode==='exotic'?` · ${SP[c.kind].gem} elmas`:` · ${priceOf(c)} altın`;
-    B.innerHTML=`<div style="text-align:center"><img src="${spImg(c.kind,c.coat,SP[c.kind].sc===1?12:8)}" style="width:150px" alt=""><div style="margin-top:4px">${rarBadge(c.rar)} <b>${esc(c.breed)}</b> · ${TR[c.trait].n}</div></div>
+    B.innerHTML=`<div style="text-align:center"><img src="${spImg(c.kind,c.coat,SP[c.kind].sc===1?12:8)}" style="width:150px" alt=""><div style="margin-top:4px">${SP[c.kind].ex?'<span class="exb">EGZOTİK</span>':rarBadge(c.rar)} <b>${esc(c.breed)}</b> · ${TR[c.trait].n}</div></div>
       <p style="font-size:15px;margin-top:6px">Ona bir isim ver:</p>
       <div class="namerow"><input id="nameIn" maxlength="12" value="${esc(A.name)}" autocomplete="off"><button class="c3" data-ad="dice">Rastgele</button></div>
       <div class="foot"><button class="dark" data-ad="back">Geri</button><button data-ad="done" class="c4">Sahiplen${cost}</button></div>`;
@@ -1359,7 +1488,7 @@ function renderAdopt(){
   B.innerHTML=`<p style="font-size:14px;margin-bottom:8px">Bugün barınakta bunlar var. Her gün yenileri gelir; nadir cinsler seyrek düşer! <small style="color:var(--slate)">(Evde ${n}/${mx} dost)</small></p>
     <div class="pick sgrid">${S.shelter.map((a,i)=>`<div class="pc sp ${a.rar>=3?'ex':''}" data-sh="${i}"><img src="${spImg(a.kind,a.coat)}" alt=""><b>${esc(a.breed)}</b>
       <small>${rarBadge(a.rar)}<br>${TR[a.trait].n} · ${coinImg} ${priceOf(a)}</small></div>`).join('')}</div>
-    <div class="foot"><button class="c3" data-ad="reroll">Barınağı yenile · ${coinImg} 60</button></div>
+    <div class="foot">${n>=mx?'<button class="c3" disabled>Evde yer yok, yenileme kapalı</button>':`<button class="c3" data-ad="reroll">Barınağı yenile · ${coinImg} 60</button>`}</div>
     <p class="note">Gelme olasılıkları: Yaygın %70 · Sıradışı %22 · Nadir %7 · Efsanevi %1</p>
     <p class="note">Kedi ve köpeğin yanında, seviyen arttıkça hamster, balık, kuş, tavşan ve sincap da gelir. Egzotik türler mağazadaki Egzotik dükkanda.</p>`;
 }
@@ -1374,16 +1503,16 @@ document.getElementById('adBody').onclick=e=>{
   const c=e.target.closest('[data-cand]');if(c){A.pick=+c.dataset.cand;blip(740,.04);renderAdopt();return;}
   const b=e.target.closest('[data-ad]');if(!b)return;const act=b.dataset.ad;
   if(act==='iap'){openIAP();return;}
-  if(act==='reroll'){if(S.coins<60){toast('Yeterli altının yok');return;}S.coins-=60;S.shelter=[];for(let i=0;i<shelterSize();i++)S.shelter.push(rollAnimal());blip(990,.05);renderAdopt();refresh();save();
+  if(act==='reroll'){if(S.pets.filter(home).length>=maxPets()){toast(`Evde yer kalmadı (${maxPets()} dost). Seviye atladıkça artar.`);return;}if(S.coins<60){toast('Yeterli altının yok');return;}S.coins-=60;S.shelter=[];for(let i=0;i<shelterSize();i++)S.shelter.push(rollAnimal());blip(990,.05);renderAdopt();refresh();save();
     const best=S.shelter.reduce((m,a)=>a.rar>m.rar?a:m,S.shelter[0]);if(best.rar>=2)toast(`${RAR[best.rar].n} bir ${best.breed} geldi!`);return;}
   if(act==='back'){if(A.step===2&&A.mode==='shelter')A.step=0;else A.step--;renderAdopt();return;}
   if(act==='next'){toName();return;}
   if(act==='dice'){A.name=rnd(SP[A.kind].names);renderAdopt();return;}
   if(act==='done'){const nm=(A.name||'').trim().slice(0,12);if(!nm){toast('Bir isim yaz');return;}const c=A.cands[A.pick];
     if(A.mode!=='first'&&S.pets.filter(home).length>=maxPets()){toast(`Evde yer kalmadı (${maxPets()} dost). Seviye atladıkça artar.`);return;}
-    if(A.mode==='exotic'){if((S.gems||0)<SP[c.kind].gem){toast('Yeterli elmasın yok');openIAP();return;}S.gems-=SP[c.kind].gem;}
+    if(A.mode==='exotic'){if((S.gems||0)<SP[c.kind].gem){toast('Yeterli elmasın yok');return;}S.gems-=SP[c.kind].gem;}
     else if(A.mode==='shelter'){const pr=priceOf(c);if(S.coins<pr){toast('Yeterli altının yok');return;}S.coins-=pr;S.shelter.splice(A.shIdx,1);}
-    const p=mkPet(c.kind,nm,c.trait,c.coat,c.breed,c.rar);S.pets.push(p);S.c.adopt++;S.c.rareMax=Math.max(S.c.rareMax||0,c.rar||0);seeAlbum(c.kind,c.breed,true);S.sel=p.id;S.view='salon';const h=hab(p);
+    const p=mkPet(c.kind,nm,c.trait,c.coat,c.breed,c.rar);S.pets.push(p);if(A.mode!=='first'||!S.c.adopt)S.c.adopt++;S.c.rareMax=Math.max(S.c.rareMax||0,c.rar||0);seeAlbum(c.kind,c.breed,true);S.sel=p.id;S.view='salon';const h=hab(p);
     if(isBox(h)){const bx=BOX[h];p.x=bx.x+bx.w/2;p.y=bx.y+bx.h-3;p.state='idle';}
     else if(h==='cage'){p.out=true;p.x=WINDOW.x;p.y=WINDOW.y;const [x,y]=perchPos(p);goAny(p,x,y,'home');S.winOpen=1.5;}
     else{p.x=EXIT.salon.front[0];p.y=EXIT.salon.front[1];goTo(p,86,104,null);S.doorOpen=1.6;S.doorRoom='salon';}
@@ -1394,6 +1523,24 @@ document.getElementById('adBody').onclick=e=>{
       c.rar>=2?`Hoş geldin ${nm}! ${RAR[c.rar].n} bir ${c.breed}, herkes buna sahip değil!`:`Hoş geldin ${nm}! Biraz ${TR[c.trait].n.toLowerCase()} biri. Diğerleriyle anlaşabilecek mi, görelim.`);
     A=null;refresh();save();}
 };
+
+// ---- pet options: rename, or find a kind new home (rehome). Rehoming needs a second, explicit tap.
+let PO=null;
+function openPetOpts(p){PO={id:p.id,confirm:false};renderPetOpts();openM('mPet');}
+function renderPetOpts(){const p=S.pets.find(q=>q.id===PO.id),box=document.querySelector('#mPet .box');if(!p){closeM('mPet');return;}
+  const canRehome=p.state!=='lost';
+  box.innerHTML=`<h2><span data-noi18n>${esc(p.name)}</span> <button data-close>Kapat</button></h2>
+    <p style="font-size:15px">Yeni adı:</p><div class="namerow"><input id="poName" maxlength="12" value="${esc(p.name)}" autocomplete="off"><button class="c4" data-po="rename">Kaydet</button></div>
+    <h3>Yeni bir yuva</h3>${PO.confirm?`<p style="font-size:14px;margin:4px 0">${esc(p.name)} Flix'in çiftlikteki arkadaşına gidecek. Orada kocaman bir bahçesi ve yeni arkadaşları olacak. Bu geri alınamaz. Emin misin?</p>
+      <div class="foot"><button class="dark" data-po="no">Vazgeç</button><button class="c2" data-po="yes">Evet, yeni yuvasına gitsin</button></div>`:
+      `<p class="note" style="margin:0 0 6px">Bir dostu artık bakamayacaksan, Flix ona sevgi dolu yeni bir yuva bulur.</p><div class="foot"><button class="dark" data-po="rehome" ${canRehome?'':'disabled'}>Yeni bir yuva bul</button></div>`}`;}
+document.getElementById('mPet').addEventListener('click',e=>{const b=e.target.closest('[data-po]');if(!b||b.disabled||!PO)return;const p=S.pets.find(q=>q.id===PO.id);if(!p)return;const a=b.dataset.po;
+  if(a==='rename'){const nm=(document.getElementById('poName').value||'').trim().slice(0,12);if(!nm){toast('Bir isim yaz');return;}if(nm!==p.name){p.name=nm;toast('Yeni adı kaydedildi');}closeM('mPet');refresh();save();return;}
+  if(a==='rehome'){PO.confirm=true;renderPetOpts();return;}
+  if(a==='no'){PO.confirm=false;renderPetOpts();return;}
+  if(a==='yes'&&p.state!=='lost'){const nm=p.name;S.pets=S.pets.filter(q=>q!==p);delete S.bowls[p.id];F.jobs=F.jobs.filter(j=>j.pet!==p.id);if(F.job&&F.job.pet===p.id)endJob();
+    if(S.sel===p.id){const n=S.pets.find(alive)||S.pets[0];S.sel=n?n.id:null;}closeM('mPet');
+    say(`${nm} yeni yuvasına gitti. Flix'in arkadaşı ona çok iyi bakacak ve bize fotoğraflarını gönderecek!`,{urgent:true});jingle([523,659,784]);refresh();save();emptyHouse();}});
 
 // ---- gem store: App Store purchases in the app (native-bridge.js), a marked demo on the web ----
 // Product ids must match App Store Connect exactly (appstore/metadata.json). Prices always come from the store.
@@ -1414,7 +1561,31 @@ function renderIAP(){
     (S.noAds?'<p class="note">Reklamsız paket aktif.</p>':'')+
     (NATIVE?'<div class="setrow"><button class="dark" data-restore="1">Satın alımları geri yükle</button></div>':'<p class="note">Web sürümü: bu bir demo, gerçek ödeme alınmaz. Uygulamada ödeme App Store üzerinden yapılır.</p>');
 }
-function openIAP(){renderIAP();openM('mIap');}
+function openIAP(){parentGate(()=>{renderIAP();openM('mIap');});}
+// ---- parental gate: before the gem / No Ads store and before any link that leaves the game.
+// An adult answers a multiplication written in words and then holds the button for 3 seconds (App Store style).
+const NUMW=['','bir','iki','üç','dört','beş','altı','yedi','sekiz','dokuz'];
+let gateOK=-1e9,GATE=null;
+function parentGate(then){if(Date.now()-gateOK<BAL.GATE_REMEMBER_MS){then();return;}
+  const a=3+Math.floor(Math.random()*7),b=3+Math.floor(Math.random()*7);GATE={a,b,then,t:0,raf:0};
+  const box=document.querySelector('#mGate .box');
+  box.innerHTML=`<h2>Ebeveyn kontrolü <button data-close>Vazgeç</button></h2>
+    <p style="font-size:14px;margin-bottom:8px">Bu bölüm yetişkinler içindir. Devam etmek için soruyu cevaplayın, sonra düğmeyi 3 saniye basılı tutun.</p>
+    <p style="font-size:16px;margin:6px 0"><b>Soru: ${NUMW[a]} kere ${NUMW[b]} kaç eder?</b></p>
+    <div class="namerow"><input id="gateIn" inputmode="numeric" pattern="[0-9]*" maxlength="3" autocomplete="off" aria-label="Cevap"></div>
+    <div class="foot"><button id="gateHold" class="c4" style="touch-action:none;user-select:none;-webkit-user-select:none">Basılı tut</button></div>
+    <p class="note" id="gateMsg"></p>`;
+  const btn=box.querySelector('#gateHold'),msg=box.querySelector('#gateMsg');
+  const stop=()=>{if(GATE){cancelAnimationFrame(GATE.raf);GATE.t=0;}btn.style.background='';};
+  btn.addEventListener('pointerdown',e=>{e.preventDefault();if(!GATE)return;
+    const v=parseInt((document.getElementById('gateIn').value||'').trim(),10);
+    if(v!==GATE.a*GATE.b){msg.textContent=tr('Cevap doğru değil. Yeni bir soru geldi.');const th=GATE.then;setTimeout(()=>parentGate(th),900);GATE=null;return;}
+    msg.textContent=tr('Basılı tutmaya devam edin...');const t0=performance.now();
+    const step=()=>{if(!GATE)return;const k=Math.min(1,(performance.now()-t0)/BAL.GATE_HOLD_MS);btn.style.background=`linear-gradient(90deg,#38b764 ${k*100}%,transparent ${k*100}%)`;
+      if(k>=1){const th=GATE.then;GATE=null;gateOK=Date.now();closeM('mGate');th();return;}GATE.raf=requestAnimationFrame(step);};GATE.raf=requestAnimationFrame(step);});
+  ['pointerup','pointerleave','pointercancel'].forEach(t=>btn.addEventListener(t,()=>{if(GATE&&GATE.raf){stop();msg.textContent=tr('Düğmeyi 3 saniye basılı tutun.');}}));
+  openM('mGate');setTimeout(()=>{const i=document.getElementById('gateIn');if(i)i.focus();},60);}
+function gateCancel(){if(GATE){cancelAnimationFrame(GATE.raf);GATE=null;}}
 window.addEventListener('flixprices',()=>{if(document.getElementById('mIap').classList.contains('open'))renderIAP();});
 async function buyProduct(id,btn){
   if(!NATIVE){window.__flixGrant(id,'demo-'+Date.now());toast('Demo: gerçek ödeme alınmadı');return;}
@@ -1441,8 +1612,12 @@ document.getElementById('iapBody').onclick=e=>{const r=e.target.closest('[data-r
 const park=document.getElementById('park'),pctx=park.getContext('2d');let srch=null;
 const SPOTS=[[30,40],[80,40],[130,40],[30,74],[80,74],[130,74],[30,108],[80,108],[130,108]];
 const SPOT_KIND=['bush','tree','box','bench','bush','trash','box','flowers','bush'];
-function openSearch(p){if(p.state!=='lost'||p.searchCD>0)return;srch={p,hide:Math.floor(Math.random()*9),tries:3+(bondLv(p)>=3?1:0),checked:[],found:false,t:0,shakeT:0};
-  document.getElementById('sTitle').textContent=`${p.name}'i ara`;document.getElementById('sHint').textContent=`Mahallede bir yerde saklanıyor. ${srch.tries} hakkın var! Saklanma yerlerine dokun.`;openM('mSearch');}
+// The search state lives on the pet (p.srch): closing the search ("Vazgeç") or the app keeps the hiding spot and the tries left.
+function openSearch(p){if(p.state!=='lost'||p.searchCD>0)return;
+  const resume=!!(p.srch&&p.srch.tries>0);if(!resume)p.srch={hide:Math.floor(Math.random()*9),tries:BAL.SEARCH_TRIES+(bondLv(p)>=3?1:0),checked:[]};
+  srch={p,hide:p.srch.hide,checked:p.srch.checked,found:false,t:0,shakeT:0};
+  document.getElementById('sTitle').textContent=`${ek(p.name,'ı')} ara`;
+  document.getElementById('sHint').textContent=resume&&p.srch.checked.length?`Kaldığın yerden devam: ${p.srch.tries} hakkın var.`:`Mahallede bir yerde saklanıyor. ${p.srch.tries} hakkın var! Saklanma yerlerine dokun.`;openM('mSearch');}
 function drawObj(c,k,x,y,sh){const Q=(a,b,w,h,col)=>{c.fillStyle=col;c.fillRect(Math.round(a+sh),b,w,h);};
   if(k==='bush'){Q(x-12,y-12,24,12,'#257179');Q(x-10,y-15,10,6,'#38b764');Q(x,y-16,10,7,'#38b764');Q(x-7,y-12,4,3,'#a7f070');Q(x+4,y-13,3,2,'#a7f070');}
   if(k==='tree'){Q(x-2,y-10,5,10,'#8b5a3c');Q(x-11,y-26,22,16,'#257179');Q(x-8,y-29,16,6,'#38b764');Q(x-4,y-24,4,3,'#a7f070');}
@@ -1458,43 +1633,43 @@ function drawPark(){const c=pctx,Q=(x,y,w,h,col)=>{c.fillStyle=col;c.fillRect(x,
     const rustle=srch&&!srch.found&&srch.hide===i&&(Math.floor(srch.t*2)%7===0)?Math.sin(srch.t*50)*.6:0;
     drawObj(c,SPOT_KIND[i],x,y,sh+rustle);
     if(srch&&srch.checked.includes(i)){for(let k=0;k<7;k++){c.fillStyle='#b13e53';c.fillRect(x-3+k,y-9+k,1,1);c.fillRect(x+3-k,y-9+k,1,1);}}});}
-park.addEventListener('pointerdown',ev=>{if(!srch||srch.found||srch.tries<=0)return;
+park.addEventListener('pointerdown',ev=>{if(!srch||srch.found||!srch.p.srch||srch.p.srch.tries<=0)return;const P=srch.p,st=P.srch;
   const r=park.getBoundingClientRect(),x=(ev.clientX-r.left)/r.width*160,y=(ev.clientY-r.top)/r.height*120;
   let best=-1,bd=1e9;SPOTS.forEach(([sx,sy],i)=>{const d=Math.hypot(sx-x,sy-8-y);if(d<bd){bd=d;best=i;}});
-  if(bd>26||srch.checked.includes(best))return;const hint=document.getElementById('sHint');
-  if(best===srch.hide){srch.found=true;jingle([523,659,784,1046]);hint.textContent=`Buldun! ${srch.p.name} seni görünce hemen yanına geldi!`;const p=srch.p;
-    setTimeout(()=>{closeM('mSearch');Object.assign(p,{room:'salon',hunger:45,happy:55,clean:40,energy:50,neglect:0,warned:0,lostLeft:0});
-      if(hab(p)==='cage'){p.out=true;p.x=WINDOW.x;p.y=WINDOW.y;const [x2,y2]=perchPos(p);goAny(p,x2,y2,'home');S.winOpen=1.5;}
-      else{p.x=EXIT.salon.front[0];p.y=EXIT.salon.front[1];goTo(p,86,104,null);S.doorOpen=1.6;S.doorRoom='salon';}
+  if(bd>26||st.checked.includes(best))return;const hint=document.getElementById('sHint');
+  if(best===st.hide){srch.found=true;jingle([523,659,784,1046]);hint.textContent=`Buldun! ${P.name} seni görünce hemen yanına geldi!`;const p=P,mine=srch;
+    setTimeout(()=>{if(srch===mine)closeM('mSearch');if(p.state!=='lost')return;comeHome(p,'found');
       S.view='salon';S.sel=p.id;addXP(15);bond(p,10);S.c.found++;
-      say(`${p.name} eve döndü! Ama acıkmış ve kirlenmiş. Bu sefer ona daha iyi bakalım.`,{urgent:true});srch=null;refresh();save();},1700);return;}
-  srch.checked.push(best);srch.tries--;srch.shakeI=best;srch.shakeT=.4;blip(200,.08);
-  const r1=Math.floor(best/3),c1=best%3,r2=Math.floor(srch.hide/3),c2=srch.hide%3,d=Math.abs(r1-r2)+Math.abs(c1-c2);
+      say(`${p.name} eve döndü! Seni çok özlemiş. Hadi ona mama koyalım.`,{urgent:true});if(srch===mine)srch=null;refresh();save();},1700);return;}
+  st.checked.push(best);st.tries--;srch.shakeI=best;srch.shakeT=.4;blip(200,.08);
+  const r1=Math.floor(best/3),c1=best%3,r2=Math.floor(st.hide/3),c2=st.hide%3,d=Math.abs(r1-r2)+Math.abs(c1-c2);
   const msg=d===1?'Çok yakın! Yanındaki bir şey kıpırdadı...':d===2?'Ilık... biraz daha ileride olabilir.':'Soğuk. Burada iz yok.';
-  if(srch.tries<=0){if(!srch.extra){srch.extra=true;hint.innerHTML=`${msg} Hakkın bitti. <button id="sExtra" class="c4" style="display:inline-flex;flex-direction:row;padding:3px 10px;margin:4px auto 0">Reklam izle, +1 hak</button> <button id="sGive" class="dark" style="display:inline-flex;flex-direction:row;padding:3px 10px">Sonra ara</button>`;
-      document.getElementById('sExtra').onclick=()=>rewardedAd().then(r=>{if(r==='rewarded'&&srch){srch.tries=1;hint.textContent='Bir hak daha! Dikkatli seç.';}});
-      document.getElementById('sGive').onclick=()=>{srch.p.searchCD=60;closeM('mSearch');srch=null;refresh();maybeInterstitial();};}
-    else{hint.textContent=`${msg} Hakkın bitti. 1 saat sonra tekrar arayabilirsin.`;srch.p.searchCD=60;setTimeout(()=>{closeM('mSearch');srch=null;refresh();},2400);}}
-  else hint.textContent=`${msg} (${srch.tries} hak kaldı)`;});
+  if(st.tries<=0){hint.textContent=`${msg} Hakkın bitti. Merak etme, güvende! ${BAL.SEARCH_CD} dk sonra yine bakabiliriz.`;P.searchCD=BAL.SEARCH_CD;P.srch=null;const mine=srch;
+    setTimeout(()=>{if(srch===mine){closeM('mSearch');srch=null;}refresh();},2400);}
+  else hint.textContent=`${msg} (${st.tries} hak kaldı)`;save();});
 
 // ---- Flix Topu minigame
 const kc=document.getElementById('kick'),kx=kc.getContext('2d');let K=null;
 // ---- games menu
+// Mini-game coins share one daily budget (BAL.GAME_COIN_DAY), shown to the player. Records still count after the budget is used.
+function gameCoins(n){const left=Math.max(0,BAL.GAME_COIN_DAY-(S.dayGameCoins||0)),c=Math.max(0,Math.min(n,left));S.dayGameCoins=(S.dayGameCoins||0)+c;return c;}
+const gameCapText=()=>(S.dayGameCoins||0)>=BAL.GAME_COIN_DAY?'Bugünkü mini oyun altınının hepsini kazandın! Yarın yine kazanabilirsin; rekor için oynamaya devam.':`Günlük mini oyun altını: ${S.dayGameCoins||0}/${BAL.GAME_COIN_DAY}`;
+function gameHint(id,t){const el=document.getElementById(id);el.innerHTML=`${esc(t)}<br><small>${esc(gameCapText())}</small>`;}
 function renderGames(){
   const kI=url(SPR.kball,MAPS.kball,4,1),sI=url(["...y...","..yyy..","yyyyyyy",".yyyyy.",".y...y."],{y:'#ffcd75'},5,1);
   document.getElementById('gameList').innerHTML=
     `<div class="item"><img src="${kI}" alt=""><div class="d"><b>Flix Topu</b><br><small>Topu havada tut, sektirdikçe altın kazan. Rekorun: ${S.kickBest}</small></div><button data-game="kick">Oyna</button></div>`+
     `<div class="item"><img src="${sI}" alt=""><div class="d"><b>Yıldız Avı</b><br><small>${S.attic?`Çatıdan kayan yıldızları sepetle yakala. Gece 1,5 kat altın! Rekorun: ${S.starBest}`:'Çatı katında açılır.'}</small></div>
-      <button data-game="star" ${S.attic?'':'disabled'}>${S.attic?'Oyna':`<img src="${IC.lock}" alt=""> Sv ${ROOMS.cati.lv}`}</button></div>`;}
+      <button data-game="star" ${S.attic?'':'disabled'}>${S.attic?'Oyna':`<img src="${IC.lock}" alt=""> Sv ${ROOMS.cati.lv}`}</button></div><p class="note">${esc(gameCapText())}</p>`;}
 document.getElementById('bKick').onclick=()=>{if(!S.started)return;if(S.tut<99){toast('Önce Flix\'i dinle');return;}renderGames();openM('mGames');blip(700,.04);};
 document.getElementById('gameList').onclick=e=>{const b=e.target.closest('[data-game]');if(!b||b.disabled)return;closeM('mGames');if(b.dataset.game==='kick')openKick();else openStar();};
 function openKick(){
-  K={st:'ready',score:0,b:{x:100,y:60,vx:0,vy:0},t:0,fx:[]};document.getElementById('kHint').textContent=`Topa dokunarak havada tut! Rekorun: ${S.kickBest}`;openM('mKick');}
+  K={st:'ready',score:0,b:{x:100,y:60,vx:0,vy:0},t:0,fx:[]};gameHint('kHint',`Topa dokunarak havada tut! Rekorun: ${S.kickBest}`);openM('mKick');}
 function kickTick(dt){if(!K)return;K.t+=dt;const b=K.b;
   if(K.st==='play'){b.vy+=240*dt;b.x+=b.vx*dt;b.y+=b.vy*dt;if(b.x<6){b.x=6;b.vx=Math.abs(b.vx)*.8;}if(b.x>154){b.x=154;b.vx=-Math.abs(b.vx)*.8;}if(b.y<8){b.y=8;b.vy=Math.abs(b.vy)*.3;}
-    if(b.y>100){K.st='over';S.c.kickTotal+=K.score;const coins=Math.min(40,Math.floor(K.score*1.5));S.coins+=coins;addXP(Math.min(15,Math.floor(K.score/2)));S.dayKick=Math.max(S.dayKick,K.score);
+    if(b.y>100){K.st='over';S.c.kickTotal+=K.score;const coins=gameCoins(Math.min(BAL.KICK_ROUND_MAX,Math.floor(K.score*1.5)));S.coins+=coins;addXP(Math.min(15,Math.floor(K.score/2)));S.dayKick=Math.max(S.dayKick,K.score);
       const rec=K.score>S.kickBest;if(rec)S.kickBest=K.score;blip(160,.3,'triangle',.07);
-      document.getElementById('kHint').textContent=`${K.score} sektirme! +${coins} altın.${rec?' YENİ REKOR!':''} Tekrar oynamak için dokun.`;refresh();save();}}
+      gameHint('kHint',`${K.score} sektirme! +${coins} altın.${rec?' YENİ REKOR!':''} Tekrar oynamak için dokun.`);refresh();save();}}
   for(let i=K.fx.length-1;i>=0;i--){K.fx[i].t-=dt;K.fx[i].y-=20*dt;if(K.fx[i].t<=0)K.fx.splice(i,1);}
   const c=kx,Q=(x,y,w,h,col)=>{c.fillStyle=col;c.fillRect(Math.round(x),Math.round(y),w,h);};
   Q(0,0,160,120,'#41a6f6');Q(0,70,160,50,'#38b764');for(let i=0;i<40;i++)Q((i*37)%160,74+(i*23)%44,1,2,'#a7f070');
@@ -1509,7 +1684,10 @@ function kickTick(dt){if(!K)return;K.t+=dt;const b=K.b;
 kc.addEventListener('pointerdown',ev=>{if(!K)return;const r=kc.getBoundingClientRect(),x=(ev.clientX-r.left)/r.width*160,y=(ev.clientY-r.top)/r.height*120;const b=K.b;
   if(K.st==='ready'){K.st='play';K.played=true;b.vy=-150;b.vx=(Math.random()-.5)*40;blip(660,.05);return;}
   if(K.st==='over'){K.st='ready';K.score=0;b.x=100;b.y=60;b.vx=0;b.vy=0;document.getElementById('kHint').textContent=`Rekorun: ${S.kickBest}`;return;}
-  if(Math.hypot(b.x-x,b.y-y)<22){K.score++;b.vy=-Math.min(200,150+K.score*2);b.vx=clamp((b.x-x)*7+(Math.random()-.5)*30,-90,90);blip(500+Math.min(800,K.score*25),.05);K.fx.push({s:'+1',x:b.x,y:b.y-10,t:.6});}});
+  // a kick counts only on a falling ball, after a short cooldown; a tap on a rising ball or a miss locks kicks for a moment (mashing loses)
+  const now=performance.now();
+  if(now<(K.lock||0)||now-(K.lastHit||-1e9)<BAL.KICK_TAP_CD_MS||b.vy<BAL.KICK_RISE_VY||Math.hypot(b.x-x,b.y-y)>=22){K.lock=now+BAL.KICK_MISS_LOCK_MS;return;}
+  K.lastHit=now;K.score++;b.vy=-Math.min(200,150+K.score*2);b.vx=clamp((b.x-x)*7+(Math.random()-.5)*30,-90,90);blip(500+Math.min(800,K.score*25),.05);K.fx.push({s:'+1',x:b.x,y:b.y-10,t:.6});});
 
 // ---- Yıldız Avı (attic mini-game): Flix catches falling stars with a basket on the roof. 40 seconds.
 const stc=document.getElementById('star'),stx=stc.getContext('2d');let ST=null;
@@ -1526,9 +1704,9 @@ function starTick(dt){if(!ST)return;ST.t+=dt;const c=stx,Q=(x,y,w,h,col)=>{c.fil
         if(it.k==='rock'){if(ST.stun<=0){ST.stun=1.1;blip(140,.2,'triangle',.06);haptic(40);}}
         else{const v=it.k==='gold'?5:1;ST.score+=v;ST.fx.push({s:'+'+v,x:it.x,y:it.y,t:.6});blip(it.k==='gold'?1318:880+Math.min(600,ST.score*8),.05);}continue;}
       if(it.y>124)ST.items.splice(i,1);}
-    if(ST.left<=0){ST.st='over';const coins=Math.round(Math.min(50,ST.score)*(ST.night?1.5:1));S.coins+=coins;addXP(Math.min(18,Math.floor(ST.score/3)));
+    if(ST.left<=0){ST.st='over';const coins=gameCoins(Math.round(Math.min(BAL.STAR_ROUND_MAX,ST.score)*(ST.night?1.5:1)));S.coins+=coins;addXP(Math.min(18,Math.floor(ST.score/3)));
       S.dayStar+=ST.score;S.c.star+=ST.score;const rec=ST.score>S.starBest;if(rec)S.starBest=ST.score;jingle([784,988,1175]);
-      document.getElementById('stHint').textContent=`${ST.score} yıldız! +${coins} altın.${rec?' YENİ REKOR!':''} Tekrar oynamak için dokun.`;refresh();save();}}
+      gameHint('stHint',`${ST.score} yıldız! +${coins} altın.${rec?' YENİ REKOR!':''} Tekrar oynamak için dokun.`);refresh();save();}}
   for(let i=ST.fx.length-1;i>=0;i--){ST.fx[i].t-=dt;ST.fx[i].y-=20*dt;if(ST.fx[i].t<=0)ST.fx.splice(i,1);}
   // sky, moon, roof
   for(let y=0;y<120;y+=4)Q(0,y,160,4,y<40?'#1a1c2c':y<80?'#222a4e':'#29366f');
@@ -1556,53 +1734,95 @@ stc.addEventListener('pointerdown',ev=>{if(!ST)return;ev.preventDefault();
 stc.addEventListener('pointermove',ev=>{if(!ST||ST.st!=='play')return;if(ev.pointerType==='mouse'&&!ev.buttons)return;ST.tx=clamp(starPos(ev),10,150);});
 
 // ---- settings
-let resetArm=false;
-let devTaps=0,devOn=!NATIVE;
+// The test panel exists only in the web demo. src/build.py keeps it; app/tools/build_www.py cuts everything between the
+// dev markers out of the App Store / Play build, and NATIVE builds never show it even if the code were there.
+let devPanel=()=>'',devAct=()=>false;
+/*@dev*/
+if(!NATIVE){
+  devPanel=()=>`<h3>Test paneli (web demo)</h3><p class="note" style="margin:0 0 8px">Oyun gerçek saatle akar: tokluk yaklaşık 8 saatte biter. İhmal edilen bir dost ancak 36 saatten sonra ve uyarılardan sonra dolaşmaya çıkar, ertesi gün kendiliğinden döner. Hızlandırma sadece test içindir.</p>
+  <div class="dev">${[1,60,600].map(v=>`<button data-sp="${v}" class="${S.speed===v?'on':''}">${v===1?'Gerçek zaman':v+'x'}</button>`).join('')}
+  <button data-s="neglect">Seçili dostu ihmal et</button><button data-s="rare">Barınağa nadir getir</button><button data-s="day">Ertesi güne geç</button>
+  <button data-s="coins">+500 altın</button><button data-s="gems">+100 elmas</button><button data-s="lvl">+1 seviye</button><button data-s="lvl5">+5 seviye</button></div>`;
+  devAct=(a,p)=>{
+    if(a==='neglect'&&p&&alive(p)){Object.assign(p,{hunger:12,happy:15,clean:18});S.speed=600;closeM('mSet');toast('Test: 600x hız');}
+    else if(a==='coins')S.coins+=500;
+    else if(a==='gems')S.gems=(S.gems||0)+100;
+    else if(a==='rare'){if(S.level<2){toast('Barınak 2. seviyede açılır');}else{if(!S.shelter||S.shelterDay!==dayIdx())newShelterDay(true);const r=rollAnimal(2);if(S.shelter.length>=shelterSize())S.shelter.shift();S.shelter.push(r);closeM('mSet');announce(r);}}
+    else if(a==='lvl'){S.xp=xpNeed(S.level);addXP(0);}
+    else if(a==='lvl5'){for(let i=0;i<5;i++){S.xp=xpNeed(S.level);addXP(0);}}
+    else if(a==='day')S.gm=(dayIdx()+1)*1440+8*60;
+    else return false;
+    return true;};
+}
+/*@enddev*/
+// "Oyunu sıfırla": the button must be held for 3 seconds. A copy of the old save is kept under paty_save_v1_reset.
+let resetHold=null;
 function renderSet(){
   const n=NAT();
   document.getElementById('setBody').innerHTML=`<div class="item"><div class="d"><b>Ses</b></div><button data-s="snd">${S.snd?'Açık':'Kapalı'}</button></div>
-  ${NATIVE&&n&&n.notify?`<div class="item"><div class="d"><b>Bildirimler</b><br><small>Dostların acıkınca ya da barınağa nadir biri gelince haber verir.</small></div><button data-s="notif">${S.notif?'Açık':'Kapalı'}</button></div>`:''}
+  ${NATIVE&&n&&n.notify?`<div class="item"><div class="d"><b>Bildirimler</b><br><small>Dostların seni özleyince ya da acıkınca nazikçe haber verir. Günde en fazla 2 kez, 21:00 ile 08:00 arası hiç.</small></div><button data-s="notif">${S.notif?'Açık':'Kapalı'}</button></div>`:''}
   <div class="item"><div class="d"><b>Reklamsız</b><br><small>${S.noAds?'Aktif. Teşekkürler!':'Ara reklamları kaldırır.'}</small></div><button data-s="noads" ${S.noAds?'disabled':''}>${S.noAds?'Aktif':'Gör'}</button></div>
   <div class="item"><div class="d"><b>Dil / Language</b></div></div><div class="setrow" data-noi18n>${LANGS.map(([k,n])=>`<button data-lang="${k}" class="${k===LANG?'c4':'dark'}" style="min-width:90px">${n}</button>`).join('')}</div>
   <div class="setrow">${NATIVE?'<button class="dark" data-s="restore">Satın alımları geri yükle</button>':''}<button class="dark" data-flixlegal="legal" data-s="legal">Yasal Bilgiler</button></div>
-  ${devOn?`<h3>Test paneli</h3><p class="note" style="margin:0 0 8px">Oyun gerçek saatle akar: tokluk yaklaşık 8 saatte biter, ihmal edilen dost 3 saatte kaçar. Hızlandırma sadece test içindir.</p>
-  <div class="dev">${[1,60,600].map(v=>`<button data-sp="${v}" class="${S.speed===v?'on':''}">${v===1?'Gerçek zaman':v+'x'}</button>`).join('')}
-  <button data-s="neglect">Seçili dostu ihmal et</button><button data-s="rare">Barınağa nadir getir</button><button data-s="day">Ertesi güne geç</button>
-  ${NATIVE?'':'<button data-s="coins">+500 altın</button><button data-s="gems">+100 elmas</button><button data-s="lvl">+1 seviye</button><button data-s="lvl5">+5 seviye</button>'}</div>`:''}
-  <h3>Kayıt</h3><div class="dev"><button data-s="reset" class="c2">${resetArm?'Emin misin? Tüm ilerleme silinir. Tekrar bas':'Oyunu sıfırla'}</button></div>
-  <div class="ver" data-s="ver" data-noi18n>Paty ${VERSION} · Flix Toys</div>`;}
-document.getElementById('setBody').onclick=e=>{const lg=e.target.closest('[data-lang]');if(lg){if(lg.dataset.lang!==LANG)setLang(lg.dataset.lang);return;}const sp=e.target.closest('[data-sp]');if(sp){S.speed=+sp.dataset.sp;renderSet();return;}
+  ${devPanel()}
+  <h3>Kayıt</h3><div class="dev"><button data-s="reset" class="c2" id="resetBtn" style="touch-action:none;user-select:none;-webkit-user-select:none">Oyunu sıfırla</button></div>
+  <p class="note" style="margin-top:2px">Tüm ilerleme silinir. Sıfırlamak için düğmeyi 3 saniye basılı tut.</p>
+  <div class="ver" data-noi18n>Paty ${VERSION} · Flix Toys</div>`;}
+function resetCancel(){if(resetHold){cancelAnimationFrame(resetHold.raf);resetHold=null;const b=document.getElementById('resetBtn');if(b)b.style.background='';}}
+document.getElementById('setBody').addEventListener('pointerdown',e=>{const b=e.target.closest('[data-s="reset"]');if(!b)return;e.preventDefault();resetCancel();
+  const t0=performance.now();resetHold={raf:0};
+  const step=()=>{if(!resetHold)return;const k=Math.min(1,(performance.now()-t0)/BAL.RESET_HOLD_MS);b.style.background=`linear-gradient(90deg,#b13e53 ${k*100}%,#566c86 ${k*100}%)`;
+    if(k>=1){resetHold=null;try{const r=localStorage.getItem(KEY);if(r)localStorage.setItem('paty_save_v1_reset',r);localStorage.removeItem(KEY);localStorage.removeItem(KEY_BAK);}catch(err){}
+      S.started=false;const n=NAT();if(n&&n.notify)n.notify.cancel();location.reload();return;}
+    resetHold.raf=requestAnimationFrame(step);};resetHold.raf=requestAnimationFrame(step);});
+['pointerup','pointerleave','pointercancel'].forEach(t=>document.getElementById('setBody').addEventListener(t,resetCancel));
+document.getElementById('setBody').onclick=e=>{const lg=e.target.closest('[data-lang]');if(lg){if(lg.dataset.lang!==LANG)setLang(lg.dataset.lang);return;}const sp=e.target.closest('[data-sp]');if(sp&&!NATIVE){S.speed=+sp.dataset.sp;renderSet();return;}
   const b=e.target.closest('[data-s]');if(!b)return;const a=b.dataset.s;const p=sel();
-  if(a==='ver'){if(++devTaps>=7&&!devOn){devOn=true;toast('Test paneli açıldı');}else return;}
+  if(a==='reset'){if(!resetHold)toast('Sıfırlamak için düğmeyi 3 saniye basılı tut');return;}
   if(a==='snd')S.snd=!S.snd;
   if(a==='notif'){if(S.notif){S.notif=false;const n=NAT();if(n&&n.notify)n.notify.cancel();}else{askNotif(true);}}
   if(a==='noads'){openIAP();return;}
   if(a==='restore'){restorePurchases(b);return;}
   if(a==='legal'){openLegal();return;}
-  if(a==='neglect'&&p&&alive(p)){Object.assign(p,{hunger:12,happy:15,clean:18});S.speed=600;closeM('mSet');toast('Test: 600x hız');}
-  if(a==='coins'&&!NATIVE)S.coins+=500;
-  if(a==='gems'&&!NATIVE)S.gems=(S.gems||0)+100;
-  if(a==='rare'){if(S.level<2){toast('Barınak 2. seviyede açılır');}else{if(!S.shelter||S.shelterDay!==dayIdx())newShelterDay(true);const r=rollAnimal(2);if(S.shelter.length>=shelterSize())S.shelter.shift();S.shelter.push(r);closeM('mSet');announce(r);}}
-  if(a==='lvl'&&!NATIVE){S.xp=xpNeed(S.level);addXP(0);}
-  if(a==='lvl5'&&!NATIVE){for(let i=0;i<5;i++){S.xp=xpNeed(S.level);addXP(0);}}
-  if(a==='day')S.gm=(dayIdx()+1)*1440+8*60;
-  if(a==='reset'){if(!resetArm){resetArm=true;renderSet();return;}try{localStorage.removeItem(KEY);}catch(e){}const n=NAT();if(n&&n.notify)n.notify.cancel();location.reload();return;}
-  resetArm=false;renderSet();refresh();save();};
+  if(!NATIVE)devAct(a,p);
+  renderSet();refresh();save();};
 // ---- local notifications (app only): scheduled when the app goes to the background, cleared when it comes back ----
 function askNotif(fromSettings){const n=NAT();if(!n||!n.notify)return;
   n.notify.permission().then(ok=>{S.notif=!!ok;if(!ok&&fromSettings)toast('Bildirim izni kapalı. iPhone Ayarlar > Paty > Bildirimler');save();if(document.getElementById('mSet').classList.contains('open'))renderSet();});}
+// Reminders: kind words, never between QUIET_FROM and QUIET_TO, at most NOTIF_MAX_DAY a day. The plan comes from the same
+// simulation as the welcome-back catch-up, run ahead on a copy of the save. The "misses you" reminder is the warning a pet needs
+// before it may wander off while the game is closed; it is planned NOTIF_WARN_LEAD before that could happen.
+function quietShift(at,earlier){const d=new Date(at),h=d.getHours();
+  if(h>=BAL.QUIET_FROM||h<BAL.QUIET_TO){
+    if(earlier){if(h<BAL.QUIET_TO)d.setDate(d.getDate()-1);d.setHours(BAL.QUIET_FROM-1,30,0,0);}
+    else{if(h>=BAL.QUIET_FROM)d.setDate(d.getDate()+1);d.setHours(BAL.QUIET_TO,0,0,0);}}
+  return d.getTime();}
+function forecast(mins){
+  const real=S,out={};let copy;try{copy=JSON.parse(saveJSON());}catch(e){return out;}
+  S=copy;S.snd=false;S.ev=[];const t0=Date.now();
+  try{S.pets.forEach(p=>{p.warnSeen=true;out[p.id]={name:p.name};});
+    let t=0;while(t<mins){const st=Math.min(BAL.CATCHUP_STEP,mins-t);S.pets.forEach(p=>{p.warnSeen=true;});simGame(st);S.pets.forEach(offlineBrain);t+=st;const at=t0+t*60000;
+      S.pets.forEach(p=>{const o=out[p.id];if(!o)return;
+        if(p.state==='lost'&&!o.wanderAt)o.wanderAt=at;
+        if(alive(p)&&!o.hungryAt&&p.hunger<25&&!S.bowls[p.id])o.hungryAt=at;});}}
+  catch(e){}
+  S=real;return out;}
+function planNotifs(now){
+  const f=forecast(BAL.NOTIF_HORIZON),list=[];
+  S.pets.forEach(p=>{const o=f[p.id];if(!o||!alive(p))return;
+    if(o.wanderAt){const at=quietShift(o.wanderAt-BAL.NOTIF_WARN_LEAD*60000,true);if(at>now+60000)list.push({pri:0,at,pet:p.id,title:`${p.name} seni özledi`,body:'Vaktin olunca gelip biraz sevgi verir misin? Flix de burada.'});}
+    if(o.hungryAt){const at=quietShift(o.hungryAt,false);if(at>now+60000)list.push({pri:1,at,pet:p.id,title:`${p.name} biraz acıktı`,body:'Uygun olduğunda mama koyabilirsin.'});}});
+  list.sort((a,b)=>a.pri-b.pri||a.at-b.at);
+  const perDay={},chosen=[];
+  list.forEach(i=>{const d=new Date(i.at),k=d.getFullYear()+'-'+d.getMonth()+'-'+d.getDate();if((perDay[k]||0)>=BAL.NOTIF_MAX_DAY)return;
+    if(chosen.some(c=>c.pet===i.pet&&c.pri===i.pri))return;perDay[k]=(perDay[k]||0)+1;chosen.push(i);});
+  return chosen.sort((a,b)=>a.at-b.at);}
 function scheduleNotifs(){
   const n=NAT();if(!n||!n.notify||!S.notif||S.tut<99)return;
-  const now=Date.now(),list=[];
-  S.pets.filter(alive).forEach(p=>{
-    const per=.2*tm(p,'hungerDecay')*rate(p,'h');if(p.hunger<=30||per<=0)return;
-    const mins=(p.hunger-25)/per;if(mins>5&&mins<2880)list.push({at:now+mins*60000,title:`${p.name} acıktı!`,body:'Mama kabı boş. Gel bir bak, Flix seni bekliyor.'});
-    const mc=(p.clean-25)/(.09*rate(p,'c'));if(mc>30&&mc<2880)list.push({at:now+mc*60000,title:`${p.name} kirlendi`,body:'Biraz bakım zamanı! Yıka dersen Flix gelir.'});
-  });
-  list.sort((a,b)=>a.at-b.at);
-  const sel3=list.slice(0,3);const d=new Date();d.setDate(d.getDate()+1);d.setHours(19,0,0,0);
-  sel3.push({at:d.getTime(),title:'Barınakta yeni dostlar var',body:'Bugün hangi cinsler geldi? Belki nadir biri!'});
-  n.notify.schedule(sel3);
+  const now=Date.now(),plan=planNotifs(now);
+  S.pets.forEach(p=>{p.notifWarnAt=0;});plan.forEach(i=>{if(i.pri===0){const p=S.pets.find(q=>q.id===i.pet);if(p)p.notifWarnAt=i.at;}});
+  try{localStorage.setItem(KEY,saveJSON());}catch(e){}
+  n.notify.schedule(plan.map(i=>({at:i.at,title:tr(i.title),body:tr(i.body)})));
 }
 // ---- legal ----
 // Flix Toys company-wide legal pages (open in the system browser). The OFL font licence and the plugin licences are also listed in the app.
@@ -1626,7 +1846,8 @@ const LICENSES=[
   ['Google Mobile Ads SDK','Google hizmet şartları','Google LLC'],
 ];
 const ADS_TERMS='https://developers.google.com/admob/terms';
-function openExt(u){blip(700,.03);
+function openExt(u){parentGate(()=>openExt0(u));}
+function openExt0(u){blip(700,.03);
   if(/^mailto:/i.test(u)){try{location.href=u;}catch(e){}return;}
   try{const C=window.Capacitor,B=C&&C.Plugins&&C.Plugins.Browser;if(NATIVE&&B&&B.open){B.open({url:u});return;}}catch(e){}
   try{window.open(u,NATIVE?'_system':'_blank','noopener');}catch(e){}}
@@ -1637,7 +1858,7 @@ function openLegal(){
   <p><b>Reklamlar:</b> Google AdMob reklamları gösterilir. Kişiselleştirilmiş reklam için önce izin istenir; Avrupa'da tercihini Ayarlar > Gizlilik Seçenekleri'nden değiştirebilirsin.</p>
   <p><b>Satın almalar:</b> Apple App Store üzerinden yapılır; ödeme bilgilerin bize ulaşmaz. Rastgele ödül satılmaz; elmaslar yalnızca egzotik dostları doğrudan almak içindir.</p>
   <p><b>Bildirimler:</b> İzin verirsen hatırlatmalar cihazında oluşturulur, hiçbir sunucuya gönderilmez.</p>
-  <p><b>Çocuklar:</b> Oyun her yaşa uygundur. Bilerek çocuklardan kişisel veri toplamayız.</p>
+  <p><b>Çocuklar:</b> Paty genel kitleye yöneliktir, özellikle çocuklara yönelik değildir. Çocuklar için ebeveyn gözetimi önerilir. Satın almalardan ve oyundan çıkan bağlantılardan önce ebeveyn kontrolü sorulur. Bilerek çocuklardan kişisel veri toplamayız.</p>
   <h4>Belgeler</h4><div class="lk">${LEGAL_LINKS.map(([n,u])=>`<button class="dark" data-url="${u}">${n} <span>↗</span></button>`).join('')}</div>
   <h4>Destek ve iletişim</h4><div class="lk"><button class="c3" data-url="mailto:${SUPPORT_MAIL}">E-posta: ${SUPPORT_MAIL} <span>↗</span></button></div>
   <h4>Açık kaynak lisansları</h4>${LICENSES.map(([n,l,c])=>`<div class="lic"><b data-noi18n>${n}</b><br><span ${l==='MIT'||l.startsWith('SIL')?'data-noi18n':''}>${l}</span> · <span data-noi18n>${c}</span></div>`).join('')}
@@ -1646,26 +1867,33 @@ function openLegal(){
   <p class="copy"><span data-noi18n>© 2026 FLIX TOYS · FLIX TOYS OYUNCAKÇILIK SANAYİ VE TİCARET LİMİTED ŞİRKETİ</span><br>Tüm hakları saklıdır.<br><span data-noi18n>Paty ${VERSION}</span></p>`;
   openM('mLegal');}
 document.getElementById('legalBody').onclick=e=>{const b=e.target.closest('[data-url]');if(b)openExt(b.dataset.url);};
-document.getElementById('bSet').onclick=()=>{resetArm=false;renderSet();openM('mSet');};
+document.getElementById('bSet').onclick=()=>{resetCancel();renderSet();openM('mSet');};
 
 // ================= TUTORIAL =================
+// The tutorial's first-pet line follows the trait the player picked.
+const TRAIT_HI={nazli:'Biraz nazlı ama sevgiye bayılır.',uykucu:'Uykuya bayılır, biraz da tembeldir.',merakli:'Çok meraklı, her şeyi koklamak ister.',enerjik:'Enerjisi bitmez, oyuna doyamaz.',
+  obur:'Mamaya bayılır, karnı hep acıkır.',sakin:'Çok sakin ve uysal.',oyuncu:'Oyun oynamaya bayılır.',utangac:'Biraz utangaç ama zamanla açılır.',sosyal:'Arkadaş canlısı, yalnız kalmayı sevmez.',gece:'Gece kuşu, gündüz biraz uykulu olabilir.'};
+// The toy the tutorial recommends: one the first pet really likes (the cheapest level-1 toy it likes). In the tutorial it is free.
+function tutToy(){const p=S.pets[0];const l=Object.keys(TOYS).filter(k=>TOYS[k].lv<=1&&!TOYS[k].hab&&p&&likes(k,p));return l[0]||'ball';}
+const tutFreeToy=id=>S.tut<99&&!S.toys.length&&S.pets.length>0&&TOYS[id]&&TOYS[id].lv<=1&&!TOYS[id].hab;
 const TUT=[
   {text:'Merhaba! Ben Flix! Bu mahallede kim ne yapıyor, hepsini bilirim. Bundan sonra senin rehberinim.',hold:true},
   {text:'Burası artık senin evin. Ama bir şey eksik... Bir ev, içinde bir dost olmadan çok sessiz.',hold:true},
   {text:'Hadi barınağa gidelim. Seni bekleyen dostlar var!',choices:[{l:'Barınağa git',fn:()=>openAdopt(true)}],wait:()=>S.pets.length>0},
-  {text:()=>`İşte ${S.pets[0].name}! Yeni evine hoş geldin. Biraz utangaç ama zamanla açılır.`,hold:true},
+  {text:()=>`İşte ${S.pets[0].name}! Yeni evine hoş geldin. ${TRAIT_HI[S.pets[0].trait]||TRAIT_HI.sakin}`,hold:true},
   {text:()=>`Sanırım ${S.pets[0].name} acıkmış. "Besle"ye bas, mamasını ben koyayım!`,wait:()=>S.c.feed>=1,hl:'#aFeed'},
-  {text:()=>`Afiyet olsun! Şimdi ${S.pets[0].name}'e iki kez dokun: ilki seçer, ikincisi sever.`,wait:()=>S.c.pet>=1},
+  {text:()=>`Afiyet olsun! Şimdi ${ek(S.pets[0].name,'a')} iki kez dokun: ilki seçer, ikincisi sever.`,wait:()=>S.c.pet>=1},
   {text:'Paneldeki 4 çubuk dostunun ihtiyaçları: tokluk, mutluluk, temizlik ve enerji. Kalpler de aranızdaki bağı gösterir.',hold:true,hl:'#panel'},
   {text:'Zaman gerçek saatle akar, sen yokken de! Yıka dersen gelip ben yıkarım, Oyna dersen top atarım.',hold:true},
   {text:'Hadi birlikte oynayalım. "Oyna"ya bas!',wait:()=>S.c.play>=1,hl:'#aPlay'},
-  {text:'Harika gidiyorsun! Sana 40 altın hediye. Mağazadan ilk oyuncağını al.',wait:()=>S.toys.length>=1,hl:'#bShop',onShow:()=>{if(!S.gift){S.gift=true;S.coins+=40;toast('+40 altın');}}},
+  {text:()=>{const t=tutToy();return `Harika gidiyorsun! İlk oyuncak benden hediye. Mağazayı aç: ${S.pets[0].name} en çok ${TOYS[t].n} sever!`;},wait:()=>S.toys.length>=1,hl:'#bShop',onShow:()=>{if(!S.gift){S.gift=true;S.coins+=40;toast('+40 altın');}}},
+  {text:'Bir de 40 altın verdim. Altın; dostların mutluyken, sevdikçe, yerdeki kirleri temizleyince, görevlerden ve mini oyunlardan gelir.',hold:true},
   {text:'Tecrübe kazandıkça barınağa hamster, balık, kuş, tavşan ve sincap da gelecek. Bazen Sfenks kedisi gibi nadir cinsler düşer, gelince haber veririm!',hold:true},
   {text:'Kirpi, tarantula, yılan, hatta köpek balığı gibi egzotik dostlar da var. Onlar Egzotik dükkanda, elmasla alınıyor.',hold:true},
   {text:'Görevler\'de günlük görevler, giriş takvimi, başarılar ve albüm var. Oyunlar\'daki Flix Topu\'nu da dene: topu ne kadar sektirirsen o kadar altın!',hold:true,hl:'#bTasks,#bKick'},
-  {text:'Son bir şey: Uzun süre ilgisiz kalan dostlar evden kaçar. Kaçarsa 24 saat içinde bulman gerekir... Ben hep yakındayım. Görüşürüz!',hold:true},
+  {text:'Son bir şey: Sen uyurken ya da okuldayken dostlarına ben göz kulak olurum. Çok uzun süre kimse ilgilenmezse biri dolaşmaya çıkabilir; o zaman birlikte buluruz, hep geri gelir. Görüşürüz!',hold:true},
 ];
-function queueTut(){D.q=[];TUT.forEach((m,i)=>{if(i<S.tut-1)return;say(m.text,Object.assign({},m,{after:()=>{S.tut=i+2;if(i===TUT.length-1){S.tut=99;newDay(true);addXP(5);if(NATIVE&&NAT()&&NAT().notify&&S.notif===undefined)say('Dostların acıkınca ya da barınağa nadir biri gelince sana haber vereyim mi?',{choices:[{l:'Evet, haber ver',fn:()=>askNotif(false)},{l:'Şimdi değil',fn:()=>{S.notif=false;save();}}]});}save();}}));});}
+function queueTut(){D.q=[];TUT.forEach((m,i)=>{if(i<S.tut-1)return;say(m.text,Object.assign({},m,{after:()=>{S.tut=i+2;if(i===TUT.length-1){S.tut=99;newDay(true);addXP(5);if(NATIVE&&NAT()&&NAT().notify&&S.notif===undefined)say('Dostların seni özleyince ya da acıkınca nazikçe haber vereyim mi? Gece hiç rahatsız etmem.',{choices:[{l:'Evet, haber ver',fn:()=>askNotif(false)},{l:'Şimdi değil',fn:()=>{S.notif=false;save();}}]});}save();}}));});}
 
 // ================= BOOT =================
 S=load();
@@ -1676,36 +1904,102 @@ if(!S){S=migrate(fresh());delete S._migrated;S.startDay=dayIdx();}
 else{
   if(S.startDay===undefined)S.startDay=dayIdx();
   bStart.textContent='Devam et';
+  // jobs Flix had started when the game was closed: the food or medicine was already used, so the bowl is filled / the pet is cured
+  (S.pendJobs||[]).forEach(j=>{const p=S.pets.find(q=>q.id===j.pet);if(!p)return;if(j.type==='feed')S.bowls[p.id]=true;if(j.type==='med')p.sick=false;});S.pendJobs=[];
   const w=catchUp();if(w)S._welcome=w;
 }
-// Time passes while the game is closed or in the background: simulate it in 5-minute steps (max 48 h).
-function catchUp(){
-  const away=Math.min(2880,Math.max(0,(Date.now()-S.lastTs)/60000));S.lastTs=Date.now();
-  if(S.tut>=99&&away>3){S.ev=[];let left=away;while(left>0){const st=Math.min(5,left);simGame(st);left-=st;}const ev=S.ev;delete S.ev;
-    S.pets.forEach(p=>{if(alive(p)&&p.state!=='sleep'&&p.state!=='care'){p.goal=null;p.state='idle';p.timer=1;}});
-    const needy=S.pets.filter(p=>alive(p)&&(p.hunger<35||p.happy<35||p.clean<30||p.sick)).map(p=>p.name);
-    return tr(`Tekrar hoş geldin! Sen yokken ${fmtH(away)} geçti.`)+(ev.length?' '+tr('Bu arada:')+' '+ev.map(tr).join(', ')+'.':'')+' '+(needy.length?tr(`${needy.join(', ')} ilgini bekliyor.`):tr('Herkes iyi görünüyor.'));}
-  S.gm+=away;return null;
+if(NATIVE)S.speed=1;
+// Flix's jobs that were still running when the game went to the background are finished at once (food and medicine were already used).
+function flushJobs(){(F.job?[F.job]:[]).concat(F.jobs).forEach(j=>{const p=S.pets.find(q=>q.id===j.pet);if(!p)return;if(j.type==='feed')S.bowls[p.id]=true;if(j.type==='med')p.sick=false;});
+  F.job=null;F.jobs=[];if(F.state==='job')F.state='idle';}
+// The pet's brain while the game is closed: sleep when tired or at night, wake up rested, eat from a filled bowl, and Flix house-sits
+// (fills an empty bowl from the food stock now and then).
+function offlineBrain(p){
+  if(!alive(p))return;
+  if(p.state==='sleep'){if(wakeOk(p))p.state='idle';return;}
+  if(sleepy(p)){p.state='sleep';return;}
+  if(S.bowls[p.id]&&p.hunger<(hab(p)==='floor'?60:95)){p.hunger=clamp(p.hunger+50);p.happy=clamp(p.happy+5*tm(p,'foodJoy'));S.bowls[p.id]=false;return;}
+  if(BAL.SITTER_EVERY>0&&!S.bowls[p.id]&&p.hunger<BAL.SITTER_HUNGER&&S.food>0&&S.gm-(p.sitAt==null?-1e9:p.sitAt)>=BAL.SITTER_EVERY){S.food--;S.bowls[p.id]=true;p.sitAt=S.gm;S.sitN=(S.sitN||0)+1;}
 }
-S.pets.forEach(p=>{
-  if(!SP[p.kind])p.kind='cat';if(!TR[p.trait])p.trait=SP[p.kind].tr[0];
-  if(p.state==='gone_out'||p.state==='leaving'){p.state='lost';p.lostMode=isBox(hab(p))?'shelter':'run';p.lostLeft=p.lostLeft||1440;p.room='salon';}
-  if(alive(p)){p.goal=null;p.hop=0;
-    if(hab(p)==='cage'){p.out=false;const [x,y]=perchPos(p);p.x=x;p.y=y;}
-    if(isBox(hab(p))){const b=boxOf(p);p.x=clamp(p.x,b.x+8,b.x+b.w-6);p.y=hab(p)==='terra'?b.y+b.h-2:clamp(p.y,b.y+12,b.y+b.h-2);}
-    if(p.state!=='sleep'){p.state='idle';p.timer=1;}}
-});
+// After loading or coming back: nothing may be half-way (Flix's care, walking out of the door, eating...). Every pet is idle or asleep,
+// in its place, and a sad pet's neglect is held below the limit, so nothing happens in front of the player in the first minutes.
+function normalizePets(){
+  S.pets.forEach(p=>{
+    if(p.state==='leaving'||p.state==='gone_out'){p.state='idle';p.out=false;}
+    if(!alive(p))return;
+    p.goal=null;p.hop=0;p.partner=null;delete p.toyRef;
+    if(p.state!=='sleep'){p.state='idle';p.timer=.5+Math.random()*2;}
+    const h=hab(p);
+    if(h==='cage'){p.out=false;const [x,y]=perchPos(p);p.x=x;p.y=y;}
+    else if(isBox(h)){const b=boxOf(p);p.x=clamp(p.x,b.x+8,b.x+b.w-6);p.y=h==='terra'?b.y+b.h-2:clamp(p.y,b.y+12,b.y+b.h-2);}
+    else if(p.state==='sleep'){if(p.room==='bahce'||(p.room==='cati'&&!S.attic))p.room='salon';const bd=p.room==='cati'?BEDA:BED;p.x=bd.x+(Math.random()*12-6);p.y=bd.y;}
+    else{if(!roomOpen(p.room))p.room='salon';p.x=clamp(p.x,16,146);p.y=clamp(p.y,88,118);}
+    p.neglect=Math.min(p.neglect,neglectLimit(p)*BAL.NEGLECT_HOLD);});}
+function fmtAway(m){m=Math.max(0,m);const d=Math.floor(m/1440);return d>0?`${d} gün ${Math.floor(m%1440/60)} sa`:fmtH(m);}
+// Time passes while the game is closed or in the background. The pets live on step by step (BAL.CATCHUP_STEP minutes) for up to
+// BAL.CATCHUP_SIM_MAX; a longer absence only moves the clock. The welcome text always shows the real time away.
+// Device clock: a clock turned back gives no time; turned forward and back again gives nothing either (S.hiTs keeps the latest time seen).
+function catchUp(){
+  const now=Date.now();let base=S.lastTs||now;
+  if(S.hiTs>base){if(now<S.hiTs-BAL.CLOCK_BACK_RESET*60000)S.hiTs=now;else base=S.hiTs;}
+  let away=(now-base)/60000;if(!(away>0))away=0;
+  S.lastTs=now;S.hiTs=Math.max(S.hiTs||0,now);
+  flushJobs();
+  if(S.tut<99||away<=3){S.gm+=away;return null;}
+  const t0=now-away*60000,coins0=S.coins,food0=S.food;S.ev=[];S.sitN=0;
+  normalizePets();
+  const simM=Math.min(BAL.CATCHUP_SIM_MAX,away);let t=0;
+  while(t<simM){const st=Math.min(BAL.CATCHUP_STEP,simM-t);const at=t0+t*60000;
+    S.pets.forEach(p=>{if(p.notifWarnAt&&S.notif&&at>=p.notifWarnAt)p.warnSeen=true;});
+    simGame(st);S.pets.forEach(offlineBrain);t+=st;}
+  const rest=away-simM;
+  if(rest>0){S.gm+=rest;S.pets.forEach(p=>{if(p.state==='lost'){p.lostLeft-=rest;p.searchCD=0;if(p.lostLeft<=0)comeHome(p,'neighbor');}});}
+  S.coins=Math.min(S.coins,coins0+BAL.OFFLINE_COINS_MAX);
+  const ev=S.ev,sat=S.sitN;delete S.ev;delete S.sitN;
+  S.pets.forEach(p=>{p.notifWarnAt=0;});
+  normalizePets();
+  return welcomeMsgs(away,ev,sat,food0);
+}
+// Welcome back: bad news first (with what to do), then good news. "Herkes iyi görünüyor" only when nothing bad happened.
+function welcomeMsgs(away,ev,sat){
+  const out=[],nm=e=>e.p.name,gone=ev.filter(e=>(e.k==='run'||e.k==='shelter')&&e.p.state==='lost'),back=ev.filter(e=>e.k==='back'&&alive(e.p)),sick=ev.filter(e=>e.k==='sick'&&e.p.sick&&alive(e.p));
+  const warn=S.pets.filter(p=>alive(p)&&p.neglect>neglectLimit(p)*BAL.WARN1&&!sick.some(e=>e.p===p));
+  const needy=S.pets.filter(p=>alive(p)&&!warn.includes(p)&&!sick.some(e=>e.p===p)&&(p.hunger<35||p.happy<35||p.clean<30||p.sick));
+  const bad=gone.length||warn.length||sick.length;
+  out.push({text:tr(`Tekrar hoş geldin! Sen yokken ${fmtAway(away)} geçti.`)+(bad||needy.length||S.pets.some(p=>p.state==='lost')?'':' '+tr('Herkes iyi görünüyor.')),raw:true});
+  gone.forEach(e=>out.push({text:e.k==='shelter'?`${nm(e)} için bakımevinden yardım istedim, orada iyi bakılıyor. Panelden ücretsiz geri getirebilirsin.`:
+    `${nm(e)} dolaşmaya çıktı! Merak etme, birlikte bulacağız: panelde "Mahallede ara"ya bas. Bulamazsak komşular onu yarın getirir.`,urgent:false}));
+  warn.forEach(p=>out.push({text:`${p.name} seni çok özledi ve biraz üzgün. Ona mama koyup biraz sevgi verelim mi?`,onShow:()=>{p.warnSeen=true;}}));
+  sick.forEach(e=>out.push({text:`${nm(e)} hastalanmış. Mağazadan ilaç alırsak ben veririm.`,onShow:()=>{if(e.p.neglect>neglectLimit(e.p)*BAL.WARN1)e.p.warnSeen=true;}}));
+  if(needy.length)out.push({text:tr(`${needy.map(p=>p.name).join(', ')} ilgini bekliyor.`),raw:true});
+  back.forEach(e=>out.push({text:isBox(hab(e.p))?`İyi haber: bakımevi ${ek(nm(e),'ı')} eve getirdi!`:`İyi haber: komşumuz ${ek(nm(e),'ı')} eve getirdi!`}));
+  if(sat>0)out.push({text:`Sen yokken mama kaplarını ${sat} kez doldurdum.`});
+  if(gone.length){const g=gone[0].p;S.sel=g.id;}
+  S._bad=!!bad;
+  return out;
+}
 S.doorOpen=0;S.winOpen=0;S.started=false;
+normalizePets();
+function startMsgs(){
+  if(LOAD_NOTE==='bak')say('Kayıt dosyan bozulmuştu, ama merak etme: son yedekten devam ediyoruz. Bozuk kaydı da ayrıca sakladım.',{urgent:true});
+  if(LOAD_NOTE==='new')say('Kayıt dosyan okunamadı ve yedek de yoktu, bu yüzden yeni bir oyun başladı. Eski kaydı silmedim, ayrıca sakladım.',{urgent:true});
+  LOAD_NOTE=null;
+  if(S._backHome){S._backHome.slice().reverse().forEach(n=>say(`İyi haber! ${ek(n,'ı')} buldum, eve geri getirdim. Artık dostlar hiç kaybolmuyor; dolaşmaya çıksalar bile hep geri gelirler.`,{urgent:true}));delete S._backHome;}
+}
 bStart.onclick=()=>{S.started=true;titleEl.classList.add('hidden');blip(660,.06);setTimeout(()=>blip(990,.08),80);
   if(S.tut<99){if(S.tut===0)S.tut=1;if(S.tut>3&&!S.pets.length)S.tut=3;queueTut();}
-  else{if(S._welcome){say(S._welcome,{raw:true});delete S._welcome;}if(S.taskDay!==dayIdx())newDay(false);else{streakTick();weekTick();}
+  else{if(S._welcome){S._welcome.forEach(m=>say(m.text,m));delete S._welcome;}if(S.taskDay!==dayIdx())newDay(false);else{streakTick();weekTick();}
     if(S._migrated){delete S._migrated;say('Paty güncellendi! Yeni: Çatı katı, dekorlar, yeni oyuncaklar ve türler, Albüm, Başarılar, haftalık hedefler, giriş takvimi ve Yıldız Avı. Senin olan her şey yerinde duruyor. Görevler\'e bir bak, seni bekleyen ödüller olabilir!');}
-    seasonGift();}
-  refresh();fitRoom();};
-function seasonGift(){const se=season(),key=se+new Date().getFullYear();if(S.tut<99||S.seasonGift[key])return;S.seasonGift[key]=1;
+    seasonGift();emptyHouse();delete S._bad;}
+  startMsgs();refresh();fitRoom();};
+// A season gift once per real season. It is tied to a season number that only grows, so turning the device clock does not repeat it.
+function seasonGift(){const se=season(),id=seasonId();if(S.tut<99||(S.seasonLast!=null&&id<=S.seasonLast))return;S.seasonLast=id;S.seasonGift[se+new Date().getFullYear()]=1;
   S.coins+=30;S.gems=(S.gems||0)+2;
   say({winter:'Kış geldi! Bahçeye kar yağıyor. Sana küçük bir hediye: 30 altın ve 2 elmas.',spring:'Bahar geldi! Ağaçlar çiçek açtı. Sana küçük bir hediye: 30 altın ve 2 elmas.',
     summer:'Yaz geldi! Güneşli günler başladı. Sana küçük bir hediye: 30 altın ve 2 elmas.',autumn:'Sonbahar geldi! Yapraklar dökülüyor. Sana küçük bir hediye: 30 altın ve 2 elmas.'}[se]);}
+// No pet at home after the tutorial (e.g. the last one found a new home): the shelter is always open for a free cat or dog.
+function emptyHouse(){if(S.tut<99||S.pets.length)return;
+  say('Ev çok sessiz... Barınağa gidip yeni bir dost seçelim mi? İlk dost her zaman ücretsiz.',{choices:[{l:'Barınağa git',fn:()=>openAdopt(true)},{l:'Şimdi değil'}]});}
 // ---- layout: the room canvas takes whatever height is left in the screen (4:3), so the whole UI always fits (see index.src.html)
 const appEl=document.getElementById('app'),screenEl=document.querySelector('.screen');
 function fitRoom(){
@@ -1751,11 +2045,11 @@ window.addEventListener('pagehide',()=>{if(S.started){save();scheduleNotifs();}}
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden){if(S.started){save();scheduleNotifs();}}
   else{const n=NAT();if(n&&n.notify)n.notify.cancel();
-    if(S.started){const w=catchUp();if(w)say(w,{raw:true});last=performance.now();refresh();save();}else S.lastTs=Date.now();}
+    if(S.started){const w=catchUp();if(w){w.forEach(m=>say(m.text,m));delete S._bad;}last=performance.now();refresh();save();}else S.lastTs=Date.now();}
 });
 // purchases approved before the game was ready, and "No Ads" on a reinstall
 if(NATIVE){const n=NAT();if(n&&n.flush)n.flush();if(S.noAds&&window.FlixAds)window.FlixAds.setAdsRemoved(true);if(n&&n.notify)n.notify.cancel();}
 setTimeout(()=>document.getElementById('splash').classList.add('out'),1300);
 if(!NATIVE)window.__paty={get S(){return S},F,SP,dims,MISS,tr,say,addXP,xpNeed,unlocksAt,renderShop,renderTasks,openStar,renderGames,openLegal,fitRoom,ACH,DECOR,TOYS,ROOMS,
-  setTab:t=>{hubTab=t;},get ST(){return ST},refresh,save};
+  setTab:t=>{hubTab=t;},get ST(){return ST},get K(){return K},refresh,save,BAL,ek,catchUp,planNotifs,forecast,openSearch,canWander,inGrace,neglectLimit,seasonGift,tutToy,parentGate};
 })();
