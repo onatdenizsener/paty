@@ -1664,7 +1664,7 @@ document.getElementById('adBody').onclick=e=>{
 const PRODUCTS={paty_gems_50:{g:50},paty_gems_120:{g:120,tag:'+%20'},paty_gems_300:{g:300,tag:'En avantajlı'},paty_noads:{noads:true}};
 // The store hands every approved purchase here once (per transaction id); it is saved before the purchase is finished.
 window.__flixGrant=(id,tx)=>{
-  if(!S)return;const p=PRODUCTS[id];if(!p)return;
+  if(!S)return false;const p=PRODUCTS[id];if(!p)return;
   if(tx){S.txs=S.txs||[];if(S.txs.includes(tx))return;S.txs.push(tx);if(S.txs.length>300)S.txs.splice(0,S.txs.length-300);}
   if(p.g){S.gems=(S.gems||0)+p.g;jingle([784,988,1175,1568]);toast(`+${p.g} elmas`);haptic(40);}
   if(p.noads){if(!S.noAds)toast('Reklamsız aktif. Teşekkürler!');S.noAds=true;if(window.FlixAds)window.FlixAds.setAdsRemoved(true);}
@@ -1884,13 +1884,14 @@ const SUPPORT_MAIL='flixofficial2025@gmail.com';
 const LICENSES=[
   ['Pixelify Sans','SIL Open Font License 1.1','Copyright 2021 The Pixelify Sans Project Authors'],
   ['Capacitor (@capacitor/core, @capacitor/ios)','MIT','Copyright Ionic'],
-  ['@capacitor/haptics, @capacitor/local-notifications, @capacitor/status-bar','MIT','Copyright Ionic'],
+  ['@capacitor/browser, @capacitor/haptics, @capacitor/local-notifications, @capacitor/status-bar','MIT','Copyright Ionic'],
   ['@capacitor-community/admob','MIT','Copyright Capacitor Community'],
   ['cordova-plugin-purchase','MIT','Copyright Fovea'],
   ['Google Mobile Ads SDK','Google hizmet şartları','Google LLC'],
 ];
 const ADS_TERMS='https://developers.google.com/admob/terms';
 function openExt(u){blip(700,.03);
+  if(/^mailto:/i.test(u)){try{location.href=u;}catch(e){}return;}
   try{const C=window.Capacitor,B=C&&C.Plugins&&C.Plugins.Browser;if(NATIVE&&B&&B.open){B.open({url:u});return;}}catch(e){}
   try{window.open(u,NATIVE?'_system':'_blank','noopener');}catch(e){}}
 function openLegal(){

@@ -10,16 +10,17 @@
   },
   "dependencies": {
     "@capacitor-community/admob": "8.3.0",
+    "@capacitor/browser": "^8.0.5",
     "@capacitor/core": "^8.6.0",
-    "@capacitor/ios": "^8.6.0",
     "@capacitor/haptics": "^8.0.2",
+    "@capacitor/ios": "^8.6.0",
     "@capacitor/local-notifications": "^8.0.0",
     "@capacitor/status-bar": "^8.0.4",
     "cordova-plugin-purchase": "^13.19.1"
   },
   "devDependencies": {
     "@capacitor/cli": "^8.6.0",
-    "terser": "^5.36.0",
-    "clean-css": "^5.3.3"
+    "clean-css": "^5.3.3",
+    "terser": "^5.36.0"
   }
 }
