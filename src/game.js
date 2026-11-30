@@ -1281,7 +1281,8 @@ function moodThink(p){if(S.tut<99||p.sick||!alive(p)||S.gm<(p.moodCD||0))return 
   return false;}
 function moodStart(p,c,b){const h=hab(p);let go=null;p._toy=null;p.mc=c;
   if(c==='b'&&sulkWhy(p)==='ignored')p.sulkDay=dayIdx();
-  if(b==='hide'&&h==='floor'){if(c==='b'&&furHide(p))return true;const t=S.toys.find(o=>o.room===p.room&&(o.id==='box'||o.id==='tunnel'));if(!t)return false;p._toy=t.id;go=[t.x,t.y-7];}
+  if(b==='hide'&&h==='floor'){const t=S.toys.find(o=>o.room===p.room&&(o.id==='box'||o.id==='tunnel'));  // burrowers go to their tunnel/box first, cats to the sofa/tent
+    if(!(t&&['hamster','rabbit','fennec'].includes(p.kind))&&c==='b'&&furHide(p))return true;if(!t)return false;p._toy=t.id;go=[t.x,t.y-7];}
   else if(b==='high'){if(h!=='floor'||!hasF('cattree')||DECOR.cattree.room!==p.room||!spotFree('cattree','top',p))return false;const s=FURN.cattree.spots.top;
     p.fur='cattree';p.fsp='top';p.mb=b;goTo(p,s.x,s.y,{fur:'cattree',sp:'top',act:'mood'});return true;}
   else if(b==='sigh'){if(hasF('dogbed')&&DECOR.dogbed.room===p.room&&spotFree('dogbed','b',p)){const s=FURN.dogbed.spots.b;p.fur='dogbed';p.fsp='b';p.mb=b;goTo(p,s.x,s.y,{fur:'dogbed',sp:'b',act:'mood'});return true;}
