@@ -144,7 +144,7 @@ def t_suffix(b):
                         ("Afiyet olsun! Şimdi Boncuk'a iki kez dokun: ilki seçer, ikincisi sever.", 'Enjoy! Now tap Boncuk twice: the first tap selects, the second cuddles.'),
                         ('İşte Boncuk! Yeni evine hoş geldin. Enerjisi bitmez, oyuna doyamaz.', "Here's Boncuk! Welcome to your new home. Endless energy, can't get enough of playing."),
                         ('Tekrar hoş geldin! Sen yokken 3 gün 2 sa geçti.', 'Welcome back! 3 d 2 h passed while you were away.'),
-                        ('Soru: yedi kere üç kaç eder?', 'Question: what is seven times three?'),
+                        ("Fındık acıkmış, önce Besle'ye bas.", 'Fındık is hungry. Tap Feed first.'),
                         ("İyi haber: komşumuz Nemo'yu eve getirdi!", 'Good news: our neighbour brought Nemo home!')]:
         got = g.ev("s=>__paty.tr(s)", tr_in)
         ok(got == want, 'en: %r -> %r' % (tr_in, got))
