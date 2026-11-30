@@ -2003,7 +2003,7 @@ const LICENSES=[
   ['Google Mobile Ads SDK','Google hizmet şartları','Google LLC'],
 ];
 const ADS_TERMS='https://developers.google.com/admob/terms';
-function openExt(u){parentGate(()=>openExt0(u));}
+function openExt(u){openExt0(u);} // no parental gate (owner decision, 30 Nov 2026)
 function openExt0(u){blip(700,.03);
   if(/^mailto:/i.test(u)){try{location.href=u;}catch(e){}return;}
   try{const C=window.Capacitor,B=C&&C.Plugins&&C.Plugins.Browser;if(NATIVE&&B&&B.open){B.open({url:u});return;}}catch(e){}
