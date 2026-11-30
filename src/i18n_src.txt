@@ -825,6 +825,14 @@ tüylerini didikleyip duruyor || keeps preening its feathers || ينظف ريش�
 telaşla yalanıp duruyor || keeps grooming itself || يلعق نفسه باستمرار || se toilette sans arrêt || putzt sich ständig || no para de lamerse
 İlgi bekliyor! Ödül ver ya da birlikte oyna. || Wants attention! Give a treat or play together. || يريد الاهتمام! أعطه مكافأة أو العبا معًا. || Il veut de l'attention ! Donne une friandise ou jouez ensemble. || Will Aufmerksamkeit! Gib ein Leckerli oder spielt zusammen. || ¡Quiere atención! Dale un premio o jugad juntos.
 
+# simple
+Bakım || Care || العناية || Soins || Pflege || Cuidado
+Eşyalar || Items || الأغراض || Objets || Sachen || Objetos
+Yakında || Coming soon || قريبًا || Bientôt || Bald || Pronto
+Bilgi || Info || معلومات || Infos || Info || Info
+Nadir dostlar, elmasla alınır. || Rare pets, bought with gems. || حيوانات نادرة تُشترى بالجواهر. || Des animaux rares, achetés avec des gemmes. || Seltene Tiere, mit Edelsteinen gekauft. || Mascotas raras, se compran con gemas.
+Ara reklamları kaldırır. Ödüllü reklamlar isteğe bağlı kalır. || Removes ads between games. Rewarded ads stay optional. || يزيل الإعلانات بين الألعاب. تبقى الإعلانات المكافِئة اختيارية. || Supprime les pubs entre les jeux. Les pubs récompensées restent facultatives. || Entfernt Werbung zwischen den Spielen. Belohnungswerbung bleibt freiwillig. || Quita los anuncios entre juegos. Los anuncios con premio siguen siendo opcionales.
+
 [patterns]
 Gelme olasılıkları: (.+) || Odds: $1 || احتمالات الوصول: $1 || Probabilités : $1 || Wahrscheinlichkeiten: $1 || Probabilidades: $1
 Sv (\d+) || Lv $1 || مستوى $1 || Niv $1 || Lv $1 || Nv $1
@@ -1028,3 +1036,6 @@ Albümün tamam: komşun her hediyeye 1 elmas verir\. Bugün (\d+)/(\d+) hakkın
 (.+) oraya gitmek istemiyor || $1 doesn't want to go there || $1 لا يريد الذهاب إلى هناك || $1 ne veut pas y aller || $1 will da nicht hin || $1 no quiere ir allí
 (.+) ilgi görmeyince mutsuz oldu ve saklandı! Onu iki kez sev ya da birlikte oyna, hemen barışırsınız\. || $1 felt ignored, got unhappy and hid! Cuddle it twice or play together and it will cheer up right away. || $1 لم يجد اهتمامًا فحزن واختبأ! دلّله مرتين أو العبا معًا وسيفرح فورًا. || $1 s'est senti délaissé, il est triste et s'est caché ! Fais-lui deux câlins ou jouez ensemble et il retrouvera vite le sourire. || $1 hat sich vernachlässigt gefühlt, ist traurig und hat sich versteckt! Kuschle zweimal mit ihm oder spielt zusammen, dann ist er gleich wieder froh. || ¡$1 se sintió ignorado, se puso triste y se escondió! Mímalo dos veces o jugad juntos y se animará enseguida.
 (.+) ilgi görmeyince mutsuz oldu! Onu iki kez sev ya da birlikte oyna, hemen barışırsınız\. || $1 felt ignored and got unhappy! Cuddle it twice or play together and it will cheer up right away. || $1 لم يجد اهتمامًا فحزن! دلّله مرتين أو العبا معًا وسيفرح فورًا. || $1 s'est senti délaissé et il est triste ! Fais-lui deux câlins ou jouez ensemble et il retrouvera vite le sourire. || $1 hat sich vernachlässigt gefühlt und ist traurig! Kuschle zweimal mit ihm oder spielt zusammen, dann ist er gleich wieder froh. || ¡$1 se sintió ignorado y se puso triste! Mímalo dos veces o jugad juntos y se animará enseguida.
+# simple
+Her gün yeni cinsler gelir\. Evde (\d+)/(\d+) dost\. || New breeds arrive every day. Pets at home: $1/$2. || تصل سلالات جديدة كل يوم. في البيت: $1/$2. || De nouvelles races chaque jour. À la maison : $1/$2. || Jeden Tag neue Rassen. Zu Hause: $1/$2. || Cada día llegan razas nuevas. En casa: $1/$2.
+Sıradaki çıkartma: (.+)\. Bugün (\d+)/(\d+) hakkın kaldı\. || Next sticker: $1. $2/$3 left today. || الملصق التالي: $1. المتبقي اليوم: $2/$3. || Prochain autocollant : $1. Encore $2/$3 aujourd'hui. || Nächster Sticker: $1. Heute noch $2/$3. || Siguiente pegatina: $1. Te quedan $2/$3 hoy.

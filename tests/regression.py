@@ -2,7 +2,7 @@
 """Paty regression tests for the playtest fixes (offline catch-up, wandering off, search on touch, exploits, parental gate,
 test panel, saves). Runs the web build (index.html) in Chrome with mobile emulation and real touch events.
 Usage: python3 tests/regression.py [filter]      (needs: pip install playwright; Chrome at /usr/bin/google-chrome)"""
-import json, pathlib, random, sys, time
+import re, json, pathlib, random, sys, time
 from playwright.sync_api import sync_playwright
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -88,6 +88,15 @@ class Game:
                 if len(out) and self.qn > 12: break
         return out
 
+    def shop_go(self, item):
+        """Show the shop tab that holds a [data-buy] item (the shop has 4 tabs)."""
+        t = shop_tab_of(item)
+        if self.ev("()=>document.querySelector('#shTabs [aria-selected=true]').dataset.stab") != t:
+            self.page.click('#shTabs [data-stab="%s"]' % t); self.w(150)
+
+    def buy(self, item):
+        self.shop_go(item); self.page.click('#shopList [data-buy="%s"]' % item)
+
     def tap(self, sel):
         bb = self.page.locator(sel).first.bounding_box()
         self.page.touchscreen.tap(bb['x'] + bb['width'] / 2, bb['y'] + bb['height'] / 2)
@@ -100,6 +109,14 @@ class Game:
         bad = [e for e in self.errs]
         ok(not bad, '%s: no console errors %s' % (name, bad[:3]))
         self.ctx.close()
+
+
+def shop_tab_of(item):
+    """Mirror of shopTabOf in game.js (which shop tab holds a [data-buy] item)."""
+    if re.match(r'^(food|treat|med|spa:)', item): return 'care'
+    if re.match(r'^(ad|restore)$|^iap', item): return 'buy'
+    if item in ('adopt', 'exotic', 'gift'): return 'friends'
+    return 'items'
 
 
 def test(name):
@@ -410,7 +427,7 @@ def t_migration(b):
 @test('gate')
 def t_gate(b):
     g = Game(b, save([pet('cat', 'Boncuk')], hour=12, veteran=True)); g.start(600); g.all_lines()
-    g.page.click('#bShop'); g.w(200); g.page.click('#shopList [data-buy="iap"]'); g.w(300)
+    g.page.click('#bShop'); g.w(200); g.buy('iap'); g.w(300)
     ok(g.ev("()=>document.getElementById('mIap').classList.contains('open')&&!document.getElementById('mGate').classList.contains('open')"), 'gem store opens directly (no gate before purchases)')
     g.close('gate')
     g = Game(b, save([pet('cat', 'Boncuk')], hour=12, veteran=True)); g.start(600); g.all_lines()
@@ -452,12 +469,15 @@ def t_misc(b):
     ok(g.ev("()=>__paty.tutToy()") == 'yarn', 'tutorial: a cat is recommended the yarn ball')
     g.ev("()=>{__paty.S.coins=0;__paty.renderShop();}")
     ok(g.ev("()=>{const b=document.querySelector('#shopList [data-buy=\"yarn\"]');return !b.disabled&&b.textContent.includes('Hediye')}"), 'tutorial: the first toy is a free gift even with 0 coins')
+    ok(g.ev("()=>document.querySelector('#shTabs [aria-selected=true]').dataset.stab==='items'&&!!document.querySelector('#shopList .item.pulse [data-buy=\"yarn\"]')"), 'tutorial: the shop opens on "Eşyalar" with the recommended toy pulsing')
+    g.ev("()=>{__paty.S.shelterNews=true;__paty.renderShop();}")
+    ok(g.ev("()=>!!document.querySelector('#shTabs [data-stab=friends] .badge')"), 'shop: "Dostlar" tab has a badge when the shelter has news')
     g.close('tutorial')
     # exotic does not show "Yaygın"; shelter refresh disabled when the house is full
     g = Game(b, save([pet('cat', 'A'), pet('dog', 'B'), pet('cat', 'C'), pet('dog', 'D'), pet('cat', 'E')], hour=12, veteran=True, gems=200)); g.start(600); g.all_lines()
-    g.ev("()=>{__paty.S.level=9;}"); g.page.click('#bShop'); g.w(200); g.page.click('#shopList [data-buy="adopt"]'); g.w(300)
+    g.ev("()=>{__paty.S.level=9;}"); g.page.click('#bShop'); g.w(200); g.buy('adopt'); g.w(300)
     ok(g.ev("()=>!document.querySelector('#adBody [data-ad=\"reroll\"]')"), 'shelter: refresh is off when the house is full')
-    g.page.click('#mAdopt [data-close]'); g.w(450); g.page.click('#bShop'); g.w(450); g.page.click('#shopList [data-buy="exotic"]'); g.w(450)
+    g.page.click('#mAdopt [data-close]'); g.w(450); g.page.click('#bShop'); g.w(450); g.buy('exotic'); g.w(450)
     g.page.click('#adBody [data-kind="hedgehog"]'); g.w(450); g.page.click('#adBody [data-ad="next"]'); g.w(450)
     ok('Yaygın' not in g.ev("()=>document.getElementById('adBody').textContent"), 'exotic: no "Yaygın" badge')
     g.close('exotic')
@@ -483,7 +503,7 @@ def t_misc(b):
     g.tap('#panel [data-x="opts"]'); g.w(500); g.page.click('#mPet [data-po="rehome"]'); g.w(200); g.page.click('#mPet [data-po="yes"]'); g.w(500)
     g.page.click('#bShop'); g.w(200)
     ok(g.ev("()=>!document.querySelector('#shopList [data-buy=\"adopt\"]').disabled"), 'level 1 with no pet: shelter button works')
-    g.page.click('#shopList [data-buy="adopt"]'); g.w(300)
+    g.buy('adopt'); g.w(300)
     ok(g.ev("()=>document.getElementById('mAdopt').classList.contains('open')&&document.getElementById('adBody').textContent.includes('İlk dostun')"), 'level 1 with no pet: free first-pet adoption')
     g.close('empty-house')
 
@@ -524,25 +544,25 @@ def t_balance(b):
     # pet spa: costs coins, cleans and shines, then waits; persists
     pid = g.S('S.pets[0].id'); c0 = g.S('S.coins')
     shop(g)
-    g.page.click('#shopList [data-buy="spa:%s"]' % pid); g.w(300)
+    g.buy('spa:%s' % pid); g.w(300)
     ok(g.S('S.coins') == c0 - g.S('__paty.BAL.SPA_PRICE') and g.S('S.pets[0].clean') > 99 and g.S('S.pets[0].spaAt') is not None, 'spa: bought, pet clean, shine started')
     ok(g.ev("id=>document.querySelector('#shopList [data-buy=\"spa:'+id+'\"]').disabled", pid), 'spa: next visit waits (button disabled)')
     # wallpaper: buy, apply, switch back for free
-    c1 = g.S('S.coins'); g.page.click('#shopList [data-buy="w:s1"]'); g.w(300)
+    c1 = g.S('S.coins'); g.buy('w:s1'); g.w(300)
     ok(g.S('S.wall.salon') == 's1' and 's1' in g.S('S.walls') and g.S('S.coins') == c1 - 120, 'wallpaper: bought and applied')
-    shop(g); c2 = g.S('S.coins'); g.page.click('#shopList [data-buy="w:s0"]'); g.w(300)
+    shop(g); c2 = g.S('S.coins'); g.buy('w:s0'); g.w(300)
     ok(g.S('S.wall.salon') == 's0' and g.S('S.coins') == c2, 'wallpaper: switching to an owned one is free')
     # gem wallpaper: needs a second tap
-    shop(g); g0 = g.S('S.gems'); g.page.click('#shopList [data-buy="w:s4"]'); g.w(250)
+    shop(g); g0 = g.S('S.gems'); g.buy('w:s4'); g.w(250)
     ok(g.S('S.gems') == g0 and 'Emin' in g.ev("()=>document.querySelector('#shopList [data-buy=\"w:s4\"]').textContent"), 'gem wallpaper: first tap only asks "Emin misin?"')
-    g.page.click('#shopList [data-buy="w:s4"]'); g.w(300)
+    g.buy('w:s4'); g.w(300)
     ok(g.S('S.gems') == g0 - 25 and g.S('S.wall.salon') == 's4', 'gem wallpaper: second tap buys it')
     # neighbour gift: a new sticker, at most BAL.GIFT_DAY a day
     a0 = g.ev("()=>Object.keys(__paty.S.album).length"); c3 = g.S('S.coins')
     for _ in range(3):
-        shop(g); g.ev("()=>{const b=document.querySelector('#shopList [data-buy=\"gift\"]');if(!b.disabled)b.click();}"); g.w(300)
+        shop(g); g.shop_go('gift'); g.ev("()=>{const b=document.querySelector('#shopList [data-buy=\"gift\"]');if(!b.disabled)b.click();}"); g.w(300)
     ok(g.ev("()=>Object.keys(__paty.S.album).length") == a0 + 2 and g.S('S.coins') == c3 - 120, 'neighbour gift: 2 new album stickers for 2 x 60 coins')
-    shop(g)
+    shop(g); g.shop_go('gift')
     ok(g.ev("()=>document.querySelector('#shopList [data-buy=\"gift\"]').disabled"), 'neighbour gift: no third gift today')
     g.ev("()=>__paty.save()")
     st = g.ev("()=>{const S=JSON.parse(localStorage.getItem('paty_save_v1'));return {w:S.wall,ws:S.walls,spa:S.pets[0].spaAt,gd:S.giftDay}}")
@@ -552,9 +572,9 @@ def t_balance(b):
     g.close('balance-sinks')
     # rooms with gems (level still needed)
     g = Game(b, save([pet('cat', 'Boncuk')], hour=12, veteran=True, level=4, coins=10, gems=30)); g.start(600); g.all_lines()
-    shop(g); g.page.click('#shopList [data-buy="garden_g"]'); g.w(200); g.page.click('#shopList [data-buy="garden_g"]'); g.w(300)
+    shop(g); g.buy('garden_g'); g.w(200); g.buy('garden_g'); g.w(300)
     ok(g.S('S.garden') and g.S('S.gems') == 10, 'garden opened at once with 20 gems')
-    shop(g)
+    shop(g); g.shop_go('garden')
     ok(g.ev("()=>!document.querySelector('#shopList [data-buy=\"attic_g\"]')"), 'attic with gems is not offered before level 12')
     g.close('balance-rooms')
     # offline passive income at 1/4
@@ -594,10 +614,11 @@ def t_furni(b):
         return g.ev("i=>{const p=__paty.S.pets[i];return {s:p.state,f:p.fur,sp:p.fsp,mc:p.mc,mb:p.mb,x:p.x,y:p.y,h:p.happy,e:p.energy,a:p.fact}}", i)
     # buy and persist
     g = Game(b, save([pet('cat', 'Boncuk'), pet('dog', 'Fındık')], hour=12, veteran=True, level=20, coins=1000, furHid=1, furTip=['sofa', 'tv'])); g.start(600); g.all_lines()
-    shop(g)
-    ok(g.ev("()=>[...document.querySelectorAll('#shopList h3')].some(h=>h.textContent==='Mobilya')"), 'furni: shop has a "Mobilya" section')
-    ok(g.ev("()=>!!document.querySelector('#shopList [data-buy=\"d:cattree\"]')&&!!document.querySelector('#shopList [data-buy=\"d:tent\"]')"), 'furni: furniture listed with previews')
-    c0 = g.S('S.coins'); g.page.click('#shopList [data-buy="d:sofa"]'); g.w(300); shop(g); g.page.click('#shopList [data-buy="d:tv"]'); g.w(300)
+    shop(g); g.shop_go('d:sofa')
+    ok(g.ev("()=>[...document.querySelectorAll('#shopList h3')].some(h=>h.textContent.trim().startsWith('Mobilya'))"), 'furni: shop has a "Mobilya" section')
+    ok(g.ev("()=>!!document.querySelector('#shopList [data-buy=\"d:cattree\"]')&&!!document.querySelector('#shopList [data-buy=\"d:sofa\"] ')"), 'furni: furniture listed with previews')
+    ok(g.ev("()=>!document.querySelector('#shopList [data-buy=\"d:tent\"]')"), 'furni: attic furniture hidden until the attic is open')
+    c0 = g.S('S.coins'); g.buy('d:sofa'); g.w(300); shop(g); g.buy('d:tv'); g.w(300)
     ok('sofa' in g.S('S.decor') and 'tv' in g.S('S.decor') and g.S('S.coins') == c0 - 80 - 180, 'furni: sofa (80) and TV (180) bought')
     shop(g)
     ok(g.ev("()=>document.querySelector('#shopList [data-buy=\"d:sofa\"]').textContent.trim()==='Evde'"), 'furni: owned furniture shows "Evde"')
@@ -606,8 +627,11 @@ def t_furni(b):
     g.close('furni-buy')
     # level gate: below the level the button is locked
     sv = save([pet('cat', 'Boncuk')], hour=12, veteran=True, coins=1000); sv['level'] = 5
-    g = Game(b, sv); g.start(600); g.all_lines(); shop(g)
-    ok(g.ev("()=>document.querySelector('#shopList [data-buy=\"d:tv\"]').disabled") and not g.ev("()=>document.querySelector('#shopList [data-buy=\"d:sofa\"]').disabled"), 'furni: TV locked at level 5, sofa open')
+    g = Game(b, sv); g.start(600); g.all_lines(); shop(g); g.shop_go('d:sofa')
+    ok(g.ev("()=>!document.querySelector('#shopList [data-buy=\"d:tv\"]')") and not g.ev("()=>document.querySelector('#shopList [data-buy=\"d:sofa\"]').disabled"), 'furni: TV hidden at level 5 (locked), sofa open')
+    soon = g.ev("()=>{const e=document.querySelector('#shopList .soon');return e?e.textContent.trim():''}")
+    ok(soon.startswith('Yakında') and soon.count('Sv ') <= 2, 'shop: locked items are one compact "Yakında" line with at most 2 unlocks (%s)' % soon)
+    ok(not g.ev("()=>[...document.querySelectorAll('#shopList [data-buy]')].some(b=>/Sv \\d/.test(b.textContent))"), 'shop: no greyed "Sv N" lock cards')
     g.close('furni-gate')
     # a sulky cat hides behind the sofa, is still tappable, and two cuddles make up
     g = Game(b, save([pet('cat', 'Boncuk', happy=30, x=110, y=110), pet('dog', 'Fındık', x=104, y=112, trait='enerjik', state='sleep', energy=5)], hour=12, veteran=True, level=20, decor=['sofa'], furHid=1))  # the dog sleeps in its bed (else it may sit on the sofa over the tap point)
@@ -854,10 +878,15 @@ def t_coins(b):
     # 1. web demo: "Satın alımlar" at the top of the shop has coin packs; parental gate first; demo grant; saved
     g = Game(b, save([pet('cat', 'Boncuk')], hour=12, veteran=True, level=6, coins=100)); g.start(600); g.all_lines()
     g.page.click('#bShop'); g.w(300)
-    hs = g.ev("()=>[...document.querySelectorAll('#shopList h3')].map(h=>h.textContent)")
-    ok(hs.index('Satın alımlar') < hs.index('Mama ve bakım'), 'coins: "Satın alımlar" comes before the coin items %s' % hs[:3])
+    tabs = g.ev("()=>[...document.querySelectorAll('#shTabs [role=tab]')].map(b=>b.dataset.stab)")
+    ok(tabs == ['care', 'items', 'friends', 'buy'], 'shop: 4 tabs %s' % tabs)
+    g.page.click('#shTabs [data-stab="buy"]'); g.w(250)
+    hs = g.ev("()=>[...document.querySelectorAll('#shopList h3')].map(h=>h.firstChild.textContent.trim())")
+    ok(hs[:2] == ['Ücretsiz altın', 'Satın alımlar'] and g.ev("()=>document.querySelector('#shTabs [data-stab=buy]').getAttribute('aria-selected')") == 'true', 'coins: "Satın alımlar" tab: free coins then purchases %s' % hs)
+    g.page.click('#mShop [data-close]'); g.w(450); g.page.click('#bShop'); g.w(300)
+    ok(g.ev("()=>document.querySelector('#shTabs [aria-selected=true]').dataset.stab") == 'buy', 'shop: the last tab is remembered')
     ok(g.ev("()=>!!document.querySelector('#shopList [data-buy=\"iap:coins\"]')"), 'coins: shop lists "Altın paketleri" under Satın alımlar')
-    g.page.click('#shopList [data-buy="iap:coins"]'); g.w(300)
+    g.buy('iap:coins'); g.w(300)
     ok(g.ev("()=>document.getElementById('mIap').classList.contains('open')&&!(document.getElementById('mGate')&&document.getElementById('mGate').classList.contains('open'))"), 'coins: purchase store opens directly (no parental gate before purchases, owner decision)')
     first = g.ev("()=>document.querySelector('#iapBody h3').textContent")
     packs = g.ev("()=>[...document.querySelectorAll('#iapBody [data-pack]')].map(b=>b.dataset.pack)")
@@ -877,7 +906,7 @@ def t_coins(b):
     # (__paty is web-only, so the app parts read the save, which every grant writes at once)
     # 2. App (mocked FlixNative): store prices, Ask to Buy, dedupe by transaction id, restore never re-grants consumables
     g = Game(b, save([pet('cat', 'Boncuk')], hour=12, veteran=True, level=6, coins=100), native=True, extra=NATIVE_MOCK); g.start(600); g.all_lines()
-    g.page.click('#bShop'); g.w(300); g.page.click('#shopList [data-buy="iap:coins"]'); g.w(300)
+    g.page.click('#bShop'); g.w(300); g.buy('iap:coins'); g.w(300)
     pr = g.ev("()=>[...document.querySelectorAll('#iapBody [data-pack]')].map(b=>b.dataset.pack+'='+b.textContent)")
     ok('paty_coins_500=₺49,99' in pr and 'paty_coins_3000=₺199,99' in pr and 'paty_gems_50=…' in pr, 'coins: prices come from the store, "…" until loaded %s' % pr[:4])
     g.ev("()=>{window.__buyRes.paty_coins_1200='pending';}")
@@ -924,7 +953,7 @@ def t_coins(b):
     g.close('coins-bridge')
     # 4. loot-box rule: the shelter refresh is free on a timer, never coins or gems; odds are shown
     g = Game(b, save([pet('cat', 'Boncuk')], hour=12, veteran=True, level=10, coins=500, gems=50)); g.start(600); g.all_lines()
-    g.page.click('#bShop'); g.w(300); g.page.click('#shopList [data-buy="adopt"]'); g.w(400)
+    g.page.click('#bShop'); g.w(300); g.buy('adopt'); g.w(400)
     btn = g.ev("()=>{const b=document.querySelector('#adBody [data-ad=\"reroll\"]');return b&&{t:b.textContent,d:b.disabled}}")
     ok(btn and 'Ücretsiz' in btn['t'] and not btn['d'] and '60' not in btn['t'], 'shelter: refresh button is free %s' % btn)
     ok('Yaygın %70' in g.ev("()=>document.getElementById('adBody').textContent"), 'shelter: arrival odds still shown')
@@ -940,19 +969,19 @@ def t_coins(b):
     g.page.reload(); g.page.wait_for_function("()=>window.__paty&&window.__paty.S"); g.w(300)
     g.ev("()=>{__paty.S.gm+=__paty.BAL.SHELTER_FREE_EVERY-1;}")
     g.page.click('#bStart'); g.w(500); g.all_lines()
-    g.page.click('#bShop'); g.w(300); g.page.click('#shopList [data-buy="adopt"]'); g.w(400)
+    g.page.click('#bShop'); g.w(300); g.buy('adopt'); g.w(400)
     ok(g.ev("()=>document.querySelector('#adBody [data-ad=\"reroll\"]').disabled"), 'shelter: timer survives a restart (still waiting 1 min before)')
-    g.ev("()=>{__paty.S.gm+=2;}"); g.page.click('#adClose'); g.w(200); g.page.click('#bShop'); g.w(300); g.page.click('#shopList [data-buy="adopt"]'); g.w(400)
+    g.ev("()=>{__paty.S.gm+=2;}"); g.page.click('#adClose'); g.w(200); g.page.click('#bShop'); g.w(300); g.buy('adopt'); g.w(400)
     ok(not g.ev("()=>document.querySelector('#adBody [data-ad=\"reroll\"]').disabled"), 'shelter: free again after BAL.SHELTER_FREE_EVERY')
     g.close('coins-shelter')
     # 5. loot-box rule: the neighbour gift (coins) gives the sticker the shop announces, in a fixed order
     g = Game(b, save([pet('cat', 'Boncuk')], hour=12, veteran=True, level=8, coins=500)); g.start(600); g.all_lines()
     for k in range(2):
-        g.page.click('#bShop'); g.w(300)
+        g.page.click('#bShop'); g.w(300); g.shop_go('gift')
         d = g.ev("()=>document.querySelector('#shopList [data-buy=\"gift\"]').closest('.item').querySelector('small').textContent")
-        nm = d.split('sıradaki çıkartmayı versin: ')[1].split('. Bugün')[0]
+        nm = d.split('Sıradaki çıkartma: ')[1].split('. Bugün')[0]
         a0 = g.ev("()=>Object.keys(__paty.S.album)")
-        g.page.click('#shopList [data-buy="gift"]'); g.w(300)
+        g.buy('gift'); g.w(300)
         new = [k for k in g.ev("()=>Object.keys(__paty.S.album)") if k not in a0]
         ok(len(new) == 1 and new[0].split(':', 1)[1] == nm, 'neighbour gift: got the announced sticker "%s" %s' % (nm, new))
     g.close('coins-gift')
