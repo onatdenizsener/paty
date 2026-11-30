@@ -1298,6 +1298,7 @@ function refresh(){
   const hh=String(Math.floor(tod()/60)).padStart(2,'0'),mm=String(Math.floor(tod()%60)).padStart(2,'0');
   document.getElementById('hTime').textContent=`Gün ${dayIdx()-S.startDay+1} · ${hh}:${mm}`;
   document.getElementById('hCoins').textContent=S.coins;document.getElementById('hGems').textContent=S.gems||0;
+  {const sb=document.querySelector('#shopList .shopbal b');if(sb){const bs=document.querySelectorAll('#shopList .shopbal b');bs[0].textContent=S.coins;if(bs[1])bs[1].textContent=S.gems||0;}} // shop balance follows purchases made in the gem store on top of it
   const sb=document.getElementById('bShop');let nb=sb.querySelector('.badge');if(S.shelterNews){if(!nb){nb=document.createElement('span');nb.className='badge';nb.textContent='!';sb.appendChild(nb);}}else if(nb)nb.remove();
   document.getElementById('hLvl').textContent=`Sv ${S.level}`;
   document.getElementById('hXp').style.width=Math.round(S.xp/xpNeed(S.level)*100)+'%';
@@ -1686,7 +1687,7 @@ window.__flixGrant=(id,tx)=>{
   if(tx){S.txs=S.txs||[];if(S.txs.includes(tx))return;S.txs.push(tx);if(S.txs.length>300)S.txs.splice(0,S.txs.length-300);}
   if(p.g){S.gems=(S.gems||0)+p.g;jingle([784,988,1175,1568]);toast(`+${p.g} elmas`);haptic(40);}
   if(p.noads){if(!S.noAds)toast('Reklamsız aktif. Teşekkürler!');S.noAds=true;if(window.FlixAds)window.FlixAds.setAdsRemoved(true);}
-  save();refresh();if(document.getElementById('mIap').classList.contains('open'))renderIAP();if(A&&A.mode==='exotic')renderAdopt();
+  save();refresh();if(document.getElementById('mIap').classList.contains('open'))renderIAP();if(document.getElementById('mShop').classList.contains('open'))renderShop();if(A&&A.mode==='exotic')renderAdopt();
 };
 function priceLabel(id){if(!NATIVE)return 'Demo';const n=NAT();return (n&&n.price(id))||'…';}
 function renderIAP(){
