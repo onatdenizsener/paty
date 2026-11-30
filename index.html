@@ -2401,7 +2401,7 @@ MG_H.treat={
 };
 
 // ---- 2. Saklambaç: pets hide behind things in the room; watch (they may swap places), then tap where they are (attention)
-const MG_SLOT=[[30,62],[80,62],[130,62],[30,108],[80,108],[130,108]];
+const MG_SLOT=[[30,64],[80,64],[130,64],[30,106],[80,106],[130,106]];
 const MG_SPOTSETS={3:[3,4,5],4:[1,3,4,5],5:[0,2,3,4,5],6:[0,1,2,3,4,5]};
 const MG_OBJ=['sofa','plant','box','chair','basket','chest'];
 function mgObj(type,x,y,shake){x=Math.round(x+shake);y=Math.round(y);const Q=MQ;
@@ -2459,19 +2459,23 @@ MG_H.hide={
     const order=m.spots.map((s,i)=>i).sort((a,b)=>this.pos(m,a)[1]-this.pos(m,b)[1]||this.pos(m,a)[2]-this.pos(m,b)[2]);
     order.forEach(i=>{const s=m.spots[i],[x,y]=this.pos(m,i),sh=s.shake>0&&!rm?Math.sin(t*50)*2:0,q=s.pet>=0?m.pets[s.pet]:null,k=q?m.ks[s.pet]:2;
       MQ(x-15,y-1,30,3,'rgba(26,28,44,.25)');
-      if(q&&!s.found){
-        if(m.ph==='hide'){const e=1-Math.max(0,m.phT)/.6;mgPetDraw(q,Math.floor(t*10)%2?'B':'A',x+24*(1-e),y-2,true,k);}
-        else if(m.ph==='seek'&&(m.seekT>MG.HIDE_PEEK||(m.st==='ready'&&m.phT<1.6))){const wig=rm?0:Math.round(Math.sin(t*9)*1.5);mgPetDraw(q,'A',x+13+wig,y-3,false,k);}}
+      // a pet pops up from behind its hiding place (show), ducks down (hide), peeks out after a while (seek), jumps up when found
+      if(q){const up=-22;let yb=null,xo=0,f='A';
+        if(s.found){yb=y+up-(rm?0:Math.abs(Math.sin((s.pop||0)*7))*4*((s.pop||0)<1.4?1:0));}
+        else if(m.ph==='show')yb=y+up-(rm?0:Math.abs(Math.sin(t*6+i))*2);
+        else if(m.ph==='hide'){const e=Math.min(1,1-Math.max(0,m.phT)/.6);yb=y+up*(1-e);}
+        else if(m.ph==='seek'&&(m.seekT>MG.HIDE_PEEK||(m.st==='ready'&&m.phT<1.6))){xo=13+(rm?0:Math.round(Math.sin(t*9)*1.5));yb=y-3;}
+        if(yb!=null)mgPetDraw(q,f,x+xo,yb,i%2===1,k);}
       mgObj(s.type,x,y,sh);
-      if(q&&(s.found||m.ph==='show')){const hop=s.found?-Math.abs(Math.sin((s.pop||0)*7))*5*(s.pop<1.4||rm?1:0):-Math.abs(Math.sin(t*6+i))*3;
-        mgPetDraw(q,'A',x,y+(s.found?4:9)+hop,i%2===1,k);if(s.found&&s.pop<.8)drawSpr(mgx,SPR.heart,{r:'#e22511'},x-3,y-30-s.pop*12,false,1);}});
+      if(q&&s.found&&s.pop<.8)drawSpr(mgx,SPR.heart,{r:'#e22511'},x-3,y-50-s.pop*12,false,1);});
     if(m.st==='ready'&&m.ph==='seek'){const s=m.spots.find(z=>z.pet>=0);if(s)mgHand(s.x,s.y-10+(rm?0:Math.round(Math.sin(t*6)*2)));}
     m.fx.forEach(q=>{if(q.mark)mgMark(false,q.x,q.y,1);else mgText(q.s,q.x,q.y,30,10,'#ffcd75');});
     if(m.st==='ready'){mgPanel(2,22);mgText('Başlamak için dokun',80,17,124,11,'#ffcd75');return;}
     mgHud(m,m.left/MG.HIDE_T);mgHearts(m.lives,MG.HIDE_LIVES);if(m.st==='over'){mgEndPanel(m);return;}
-    if(m.ph==='show'||m.ph==='hide'||m.ph==='swap')mgText(m.watch>0?'Önce izle!':'İyi izle!',80,27,120,11,'#ffcd75');
-    else if(m.ph==='seek')mgText(m.need>1?'Dostları bul!':'Dostunu bul!',80,27,120,11,'#f4f4f4');
-    else if(m.ph==='done')mgText('Buldun!',80,27,120,12,'#a7f070');}
+    MQ(0,110,160,10,'rgba(26,28,44,.45)');
+    if(m.ph==='show'||m.ph==='hide'||m.ph==='swap')mgText(m.watch>0?'Önce izle!':'İyi izle!',80,118,120,9,'#ffcd75');
+    else if(m.ph==='seek')mgText(m.need>1?'Dostları bul!':'Dostunu bul!',80,118,120,9,'#f4f4f4');
+    else if(m.ph==='done')mgText('Buldun!',80,118,120,9,'#a7f070');}
 };
 
 // ---- 3. Numara Zamanı: trick cues glide toward the pet; tap the same trick when a cue reaches the ring (timing)
@@ -2541,7 +2545,7 @@ function mgBtnFlash(i,cls,ms){const b=mgBtns.querySelector(`[data-trick="${i}"]`
 // ---- flow: open, start, end, close
 function mgHint(main,extra){const m=MG_;mgHintEl.innerHTML=`<span>${esc(main)}</span>${extra||''}<br><small>${esc(gameCapText())}</small>`;}
 function mgReadyHint(){const m=MG_;mgHint(m.g.how,` <span>${esc(`Rekorun: ${mgS().best[m.g.id]}`)}</span>`);}
-function mgOpen(id){const g=MG_GAMES.find(x=>x.id===id),p=mgPet();if(!g||!S||!S.started||S.level<g.lv||!p||mgTired(p))return false;mgS();wake(p);
+function mgOpen(id){const g=MG_GAMES.find(x=>x.id===id),p=mgPet();if(!g||!S||!S.started||S.tut<99||S.level<g.lv||!p||mgTired(p))return false;mgS();wake(p);
   MG_={id,g,p,pid:p.id,st:'ready',t:0,score:0,units:0,fx:[],played:false};MG_H[id].init(MG_);
   document.getElementById('mgTitle').textContent=g.n;mgc.setAttribute('aria-label',tr(g.n));
   mgBtns.innerHTML=id==='trick'?TRICKS.map((k,i)=>`<button type="button" data-trick="${i}" style="background:${k.c}"><img src="${k.ic}" alt=""><span>${k.n}</span></button>`).join(''):'';

@@ -598,7 +598,140 @@ def t_interstitial(b):
     g.close('interstitial')
 
 
+# ---- MINI GAMES: the pet games (Mama Yağmuru, Saklambaç, Numara Zamanı)
+MGJ = "()=>{const m=__paty.MG;return m?JSON.parse(JSON.stringify(m,(k,v)=>k==='p'||k==='g'||k==='pets'?undefined:v)):null}"
+
+
+def mg_open(g, gid):
+    g.page.click('#bKick'); g.w(250); g.page.click('#gameList [data-mg="%s"]' % gid); g.w(350)
+
+
+def mg_round(g, gid, mode, secs):
+    """Play one round for `secs` seconds (the round clock is shortened) with an honest bot that reacts ~300 ms late, or a masher."""
+    mg_open(g, gid)
+    if gid == 'trick': g.page.locator('#mgBtns [data-trick="0"]').tap()
+    else: g.canvas_tap('mgc', 80, 60)
+    g.w(100)
+    if gid == 'trick': g.ev("()=>{const m=__paty.MG;m.t0=m.t-(__paty.MGB.TRICK_T-%d);m.nextHit=m.t+2.4;}" % secs)
+    else: g.ev("()=>{__paty.MG.left=%d}" % secs)
+    btn = {}
+    if gid == 'trick':
+        for i in range(4):
+            bb = g.page.locator('#mgBtns [data-trick="%d"]' % i).bounding_box(); btn[i] = (bb['x'] + bb['width'] / 2, bb['y'] + bb['height'] / 2)
+    done = set(); t0 = time.time()
+    while time.time() - t0 < secs + 8:
+        m = g.ev(MGJ)
+        if not m or m['st'] != 'play': break
+        if mode == 'mash':
+            if gid == 'trick': g.page.touchscreen.tap(*btn[random.randint(0, 3)])
+            elif gid == 'hide': s = random.choice(m['spots']); g.canvas_tap('mgc', s['x'], s['y'] - 14)
+            else: g.canvas_tap('mgc', random.uniform(5, 155), random.uniform(20, 110))
+            g.w(60); continue
+        if gid == 'treat':
+            goods = sorted([i for i in m['items'] if i['k'] != m['bad'] and i['y'] < 92], key=lambda i: -i['y'])
+            if goods: g.canvas_tap('mgc', goods[0]['x'], 100)
+            g.w(300)
+        elif gid == 'hide':
+            if m['ph'] == 'seek':
+                g.w(300); m = g.ev(MGJ)
+                if m and m['st'] == 'play' and m['ph'] == 'seek':
+                    todo = [s for s in m['spots'] if s['pet'] >= 0 and not s['found']]
+                    if todo: g.canvas_tap('mgc', todo[0]['x'], todo[0]['y'] - 14)
+                g.w(280)
+            else: g.w(80)
+        else:
+            nxt = [q for q in m['cues'] if not q['done']]
+            if nxt:
+                q = nxt[0]; wait = (q['hit'] - m['t']) * 1000 + 300
+                if wait > 40: g.w(min(wait - 20, 200)); continue
+                if (q['hit'], q['k']) not in done: done.add((q['hit'], q['k'])); g.page.touchscreen.tap(*btn[q['k']])
+            g.w(15)
+    g.w(300)
+    m = g.ev(MGJ); g.page.click('#mMini [data-close]'); g.w(250)
+    return m
+
+
+@test('minigames')
+def t_minigames(b):
+    # unlock levels: in the unlock table and locked in the games menu below their level
+    g = Game(b, save([pet('cat', 'Boncuk'), pet('dog', 'Fındık')], hour=12, veteran=True, level=2)); g.start(600); g.all_lines()
+    g.ev("()=>{__paty.S.level=2}"); g.page.click('#bKick'); g.w(250)
+    dis = g.ev("()=>['treat','hide','trick'].map(k=>document.querySelector('#gameList [data-mg=\"'+k+'\"]').disabled)")
+    txt = g.ev("()=>document.getElementById('gameList').textContent")
+    ok(dis == [True, True, True] and 'Sv 3' in txt and 'Sv 7' in txt and 'Sv 15' in txt, 'pet games locked at level 2 with their levels shown (%s)' % dis)
+    ok('Oynayacak dost' in txt and 'Boncuk' in txt, 'games menu shows which pet will play')
+    g.page.click('#gameList [data-mgpet]'); g.w(200)
+    ok('Fındık' in g.ev("()=>document.getElementById('gameList').textContent") and g.S("S.pets.find(p=>p.id===S.sel).name") == 'Fındık', '"Değiştir" picks the other pet')
+    g.page.click('#mGames [data-close]'); g.w(200)
+    g.ev("()=>{__paty.S.level=3}"); g.page.click('#bKick'); g.w(250)
+    ok(g.ev("()=>!document.querySelector('#gameList [data-mg=\"treat\"]').disabled&&document.querySelector('#gameList [data-mg=\"hide\"]').disabled"), 'level 3 opens Mama Yağmuru only')
+    u = g.ev("()=>[3,7,15].map(l=>__paty.unlocksAt(l))")
+    ok('Mama Yağmuru' in u[0] and 'Dost spası' in u[0] and 'Saklambaç' in u[1] and 'Numara Zamanı' in u[2] and len(u[2]) > 1, 'unlock table: L3/L7/L15 list the new games next to the old unlocks %s' % u)
+    ok(g.ev("()=>['mgTreat','mgHide','mgTrick'].every(id=>__paty.ACH.some(a=>a.id===id))"), 'three new achievements')
+    g.page.click('#mGames [data-close]'); g.w(200)
+    g.close('mg-locks')
+    # each game: honest play scores, mashing scores less, coins within the daily budget, record saved, bond for the pet
+    for gid, secs in (('treat', 20), ('hide', 25), ('trick', 22)):
+        g = Game(b, save([pet('cat', 'Boncuk'), pet('dog', 'Fındık')], hour=12, veteran=True, level=20)); g.start(600); g.all_lines()
+        c0, bx0 = g.S('S.coins'), g.S('S.pets[0].bxp')
+        m = mg_round(g, gid, 'honest', secs); hs = m['score'] if m else -1
+        ok(m and m['st'] == 'over' and hs >= {'treat': 8, 'hide': 6, 'trick': 8}[gid], '%s: a slow (300 ms) honest player scores (%s)' % (gid, hs))
+        gain = g.S('S.coins') - c0
+        ok(0 < gain <= 40 and g.S('S.dayGameCoins') == gain, '%s: coins paid (%s) within the round cap, counted in the shared daily budget' % (gid, gain))
+        g.w(4500)
+        sv = g.ev("()=>JSON.parse(localStorage.getItem('paty_save_v1')).mg")
+        ok(sv and sv['best'][gid] == hs, '%s: record saved (%s)' % (gid, sv and sv['best']))
+        ok(g.S('S.pets[0].bxp') > bx0, '%s: the pet that played gained bond' % gid)
+        mm = max(mg_round(g, gid, 'mash', secs)['score'] for _ in range(2))
+        ok(mm < hs, '%s: mashing scores less than honest play (mash %s, honest %s)' % (gid, mm, hs))
+        # the daily budget: only what is left is paid
+        g.ev("()=>{__paty.S.dayGameCoins=145}"); c1 = g.S('S.coins')
+        mg_open(g, gid); g.ev("()=>{const P=__paty;P.mgOpen('%s');}" % gid)
+        g.ev("()=>{const m=__paty.MG;m.st='play';m.played=true;m.score=30;m.left=0.01;if(m.id==='trick'){m.t0=m.t-99;m.cues=[];}}"); g.w(400)
+        ok(g.S('S.coins') - c1 == 5 and 'hepsini kazandın' in g.ev("()=>document.getElementById('mgHint').textContent"), '%s: budget 145/150 -> only 5 coins, and the hint says so' % gid)
+        g.page.click('#mMini [data-close]'); g.w(200)
+        g.close('mg-' + gid)
+    # bond only for the first rounds of the day; a tired pet cannot play
+    g = Game(b, save([pet('cat', 'Boncuk')], hour=12, veteran=True, level=20)); g.start(600); g.all_lines()
+    def quick():
+        g.ev("()=>{__paty.mgOpen('treat');const m=__paty.MG;m.st='play';m.played=true;m.score=20;m.left=0.01;}"); g.w(300); g.ev("()=>__paty.mgClose()"); g.w(100)
+    bx = []
+    for _ in range(5): quick(); bx.append(g.S('S.pets[0].bxp'))
+    ok(bx[2] > bx[1] and bx[3] == bx[2] == bx[4], 'bond from mini-games only for %s rounds a day per pet %s' % (g.ev("()=>__paty.MGB.BOND_ROUNDS"), bx))
+    g.ev("()=>{__paty.S.pets[0].energy=5}"); g.page.click('#bKick'); g.w(250)
+    ok(g.ev("()=>document.querySelector('#gameList [data-mg=\"treat\"]').disabled") and 'yorgun' in g.ev("()=>document.getElementById('gameList').textContent"), 'a tired pet cannot play (button disabled, reason shown)')
+    g.page.click('#mGames [data-close]'); g.close('mg-bond')
+    # interstitial: after a played pet game like Flix Topu, never in the tutorial
+    ext = ("window.__ic=0;window.FlixAds={showInterstitial:()=>{window.__ic++;return Promise.resolve();},showRewarded:()=>Promise.resolve('rewarded'),setAdsRemoved:()=>{}};")
+    g = Game(b, save([pet('cat', 'Boncuk')], hour=12, veteran=True, level=20), native=True, extra=ext); g.start(600)
+    for _ in range(3): g.ev("()=>{const t=document.getElementById('talk');for(let i=0;i<10;i++)t.click();}"); g.w(200)
+    mg_open(g, 'hide'); g.page.click('#mMini [data-close]'); g.w(300)
+    ok(g.ev("()=>window.__ic") == 0, 'interstitial: none when the game was opened but not played')
+    mg_open(g, 'trick'); g.page.locator('#mgBtns [data-trick="1"]').tap(); g.w(500); g.page.click('#mMini [data-close]'); g.w(300)
+    ok(g.ev("()=>window.__ic") == 1, 'interstitial: one after a played pet game')
+    g.ev("()=>{__paty.S.tut=5}")
+    ok(g.ev("()=>__paty.mgOpen('treat')") is False, 'tutorial: pet games cannot be opened')
+    g.ev("()=>{__paty.S.tut=99;__paty.mgOpen('treat');__paty.S.tut=5;const m=__paty.MG;m.st='play';m.played=true;m.left=0.01;}"); g.w(300); g.ev("()=>__paty.mgClose()"); g.w(200)
+    ok(g.ev("()=>window.__ic") == 1, 'tutorial: no interstitial after a pet game')
+    g.close('mg-ads')
+    # every new text is translated, in all 6 languages (menu, three games start/play/end, tasks)
+    for lang in ('tr', 'en', 'ar', 'fr', 'de', 'es'):
+        g = Game(b, save([pet('cat', 'Boncuk'), pet('dog', 'Fındık')], hour=12, veteran=True, level=20), lang=lang); g.start(600); g.all_lines()
+        g.page.click('#bKick'); g.w(200); g.page.click('#mGames [data-close]'); g.w(150)
+        for gid in ('treat', 'hide', 'trick'):
+            g.ev("()=>__paty.mgOpen('%s')" % gid); g.w(900)
+            g.ev("()=>{const m=__paty.MG;m.st='play';m.played=true;if(m.id==='trick'){m.t0=m.t;m.nextHit=m.t+2.4;m.cues=[];m.combo=3;m.fb={s:'Harika!',t:1,c:'#ffcd75'};}}"); g.w(1200)
+            g.ev("()=>{const m=__paty.MG;m.score=12;m.left=0.01;if(m.id==='trick'){m.t0=m.t-99;m.cues=[];}}"); g.w(1400)
+            g.ev("()=>__paty.mgClose()"); g.w(100)
+        g.ev("()=>{__paty.setTab('ach');__paty.renderTasks();}"); g.w(100)
+        g.ev("()=>{const S=__paty.S;S.week={i:999,goals:[{k:'mgTreat',n:120,base:0,claimed:false},{k:'mgHide',n:40,base:0,claimed:false},{k:'mgTrick',n:100,base:0,claimed:false}]};S.tasks=[{k:'mgRound',n:2,r:20,base:0,claimed:false}];__paty.setTab('week');__paty.renderTasks();__paty.setTab('day');__paty.renderTasks();}"); g.w(200)
+        miss = g.ev("()=>[...__paty.MISS]")
+        ok(not miss, 'i18n %s: no untranslated text in the pet games %s' % (lang, miss[:5]))
+        g.close('mg-i18n-' + lang)
+
+
 TESTS = [t_suffix, t_night, t_days, t_sleepclose, t_careclose, t_bowl, t_search, t_kick, t_petspam, t_native, t_migration, t_gate, t_misc, t_notif, t_balance, t_interstitial]
+TESTS += [t_minigames]  # MINI GAMES
 with sync_playwright() as pw:
     b = pw.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
     for t in TESTS:
