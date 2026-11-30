@@ -622,7 +622,7 @@ const TOYS={
 const DECOR={
  plant:{n:'Saksı çiçeği',room:'salon',lv:3,p:60,d:'Salona biraz yeşillik.'},
  shelf:{n:'Kitaplık',room:'salon',lv:8,p:150,d:'Flix\'in macera kitapları burada.'},
- sofa:{n:'Kanepe',room:'salon',lv:14,p:220,d:'Herkes için yumuşacık bir köşe.'},
+ sofa:{n:'Koltuk',room:'salon',lv:2,p:80,fur:1,d:'Dostlar üstünde kestirir. Küsen kedi arkasına saklanır!'},
  trophy:{n:'Flix kupası',room:'salon',lv:30,p:0,d:'30. seviyenin ödülü: usta bakıcı kupası!'},
  flowers:{n:'Çiçek tarhı',room:'bahce',lv:5,p:80,d:'Rengarenk çiçekler.'},
  pond:{n:'Süs havuzu',room:'bahce',lv:10,p:180,d:'Küçük bir havuz, kurbağalı.'},
@@ -909,6 +909,7 @@ function wake(p){if(p.state==='sleep'){p.state='idle';p.timer=.5;}}
 function bubble(p,k,t=2.5){p.bub=k;p.bubT=t;}
 function goEat(p){toRoom(p,'salon',()=>{const [bx,by]=bowlPos(p);goTo(p,bx+8+dims(p).w/2+2,by-2,'eat');});}
 function goSleep(p){
+  if(furSleepGo(p))return; // furni
   if(isBox(hab(p))){const b=boxOf(p);goAny(p,b.x+8+Math.random()*(b.w-14),b.y+b.h-2,'sleep');return;}
   if(hab(p)==='cage'){const [x,y]=perchPos(p);goAny(p,x,y,'home_sleep');return;}
   if(p.room==='cati'){goTo(p,BEDA.x+(Math.random()*12-6),BEDA.y,'sleep');return;}
@@ -945,6 +946,7 @@ function moveF(dt,sp=46){const dx=F.tx-F.x,dy=F.ty-F.y,d=Math.hypot(dx,dy),s=sp*
   if(d<=s){F.x=F.tx;F.y=F.ty;return true;}F.x+=dx/d*s;F.y+=dy/d*s;return false;}
 function flixTick(dt){
   F.anim+=dt;const want=flixWants();
+  if(furFlix(dt,want))return; // furni
   if(!F.job&&F.state!=='off'&&F.room!==S.view)F.state='off';
   if(F.state==='off'&&want&&S.started&&!F.jobs.length)flixEnter(S.view);
   if(F.state==='out'&&want){F.state='walk';[F.tx,F.ty]=idleSpot();}
@@ -967,7 +969,7 @@ function startJob(j){
   const room=jobRoom(j,p);if(S.view!==room)S.view=room;
   if(F.state==='off'||F.room!==room)flixEnter(room);
   F.job=j;j.phase='go';j.t=0;j.fx=0;F.state='job';
-  if(j.type!=='feed'){wake(p);
+  if(j.type!=='feed'){furCoax(p,j.type);wake(p);
     if(hab(p)==='floor'){p.state='care';p.goal=null;}
     else if(hab(p)==='cage'){const [x,y]=perchPos(p);goAny(p,x,y,'care');}
     else {p.state='care';}}
@@ -1085,7 +1087,7 @@ function ticker(){
   return ps.map(p=>`${p.name} ${tr(statusText(p))}`).join(' · ');
 }
 function statusText(p){
-  if(p.sick)return 'hasta görünüyor';const h=hab(p);
+  if(p.sick)return 'hasta görünüyor';const h=hab(p);const fs=furStatus(p);if(fs)return fs;
   if(p.state==='walk'){if(h==='tank')return 'yüzüyor';if(h==='terra')return p.kind==='snake'?'kıvrılarak geziniyor':'geziniyor';if(h==='cage')return p.out?'odada uçuyor':'kafeste zıplıyor';}
   return {sleep:'uyuyor',eat:'mamasını yiyor',toy:'oyuncakla oynuyor',care:'Flix ile',bath:'banyoda',dig:'toprağı kazıyor',stare:'kuşu izliyor',
     social:p.partner==='fight'?'kavga ediyor':'arkadaşıyla oynaşıyor',walk:p.hunger<30?'aç aç dolaşıyor':p.happy<30?'surat asmış dolaşıyor':'dolaşıyor',
@@ -1134,7 +1136,7 @@ function decay(p,gm){
   const sl=p.state==='sleep',gard=p.room==='bahce',h=hab(p);
   p.hunger=clamp(p.hunger-gm*(sl?BAL.SLEEP_HUNGER:BAL.AWAKE_HUNGER)*tm(p,'hungerDecay')*rate(p,'h'));
   p.clean=clamp(p.clean-gm*.09*rate(p,'c')*(gard?1.3:1)*(sl?BAL.SLEEP_CLEAN:1));
-  p.energy=clamp(p.energy+(sl?gm*.42*tm(p,'sleepGain')*(p.room==='cati'?1.5:1):-gm*.13*tm(p,'energyDecay')*rate(p,'e')*(p.sick?1.5:1)));
+  p.energy=clamp(p.energy+(sl?gm*.42*tm(p,'sleepGain')*furSleepX(p):-gm*.13*tm(p,'energyDecay')*rate(p,'e')*(p.sick?1.5:1)));
   let hd=.1;if(p.hunger<30)hd+=.15;if(p.clean<30)hd+=.08;if(p.energy<15)hd+=.06;if(p.sick)hd+=.15;
   if(h==='floor')hd+=S.dirt.filter(d=>d.room===p.room).length*.02;
   if(p.trait==='nazli'&&S.gm-p.lastPetT>180)hd*=1.3;
@@ -1206,6 +1208,7 @@ function think(p){
   if(p.hunger<60&&S.bowls[p.id]){goEat(p);return;}
   if(!p.sick){if(p.hunger<30&&!S.bowls[p.id])bubble(p,'bowl');else if(p.clean<30)bubble(p,'drop');else if(p.happy<30)bubble(p,'broken');}
   const r=Math.random();
+  if(furThink(p))return; // furni
   if(p.room==='bahce'&&['dog','fennec','squirrel','rabbit'].includes(p.kind)&&r<.16){p.state='dig';p.timer=2.4;return;}
   if(p.kind==='cat'&&p.room==='salon'&&r<.1&&S.pets.some(q=>alive(q)&&hab(q)==='cage'&&!q.out)){goTo(p,CAGE.x+CAGE.w/2,88,'stare');return;}
   const other=openRooms().filter(x=>x!==p.room);
@@ -1216,10 +1219,11 @@ function think(p){
   const others=S.pets.filter(o=>o!==p&&o.room===p.room&&o.state==='idle'&&hab(o)==='floor');
   if(r<.62&&others.length){const o=rnd(others);const mx=(p.x+o.x)/2,my=(p.y+o.y)/2;goTo(p,mx-16,my,{meet:o.id});goTo(o,mx+16,my,{meet:p.id});return;}
   if(p.neglect>60&&Math.random()<.5){const [x,y]=EXIT[p.room].front;goTo(p,x-18,y,null);return;}
-  goTo(p,18+Math.random()*124,90+Math.random()*26,null);
+  const [wx,wy]=furFree(18+Math.random()*124,90+Math.random()*26,p.room);goTo(p,wx,wy,null);
 }
 function arrive(p){
   const g=p.goal;p.goal=null;
+  if(g&&g.fur){furArrive(p,g);return;} // furni
   if(g==='leave'){p.state='gone_out';p.timer=1.6;if(hab(p)==='cage')S.winOpen=2;else{S.doorOpen=1.8;S.doorRoom=p.room;}blip(196,.25,'triangle',.07);return;}
   if(g&&g.room){p.room=g.room;const [ex,ey]=EXIT[g.room].garden;p.x=ex;p.y=ey;p.state='idle';p.timer=.6;if(g.then)g.then();return;}
   if(g==='eat'){if(S.bowls[p.id]){p.state='eat';p.timer=hab(p)==='floor'?3:2;p.dir=hab(p)==='cage'?1:-1;}else{p.state='idle';p.timer=1;}return;}
@@ -1241,6 +1245,7 @@ function arrive(p){
 }
 function updatePet(p,dt){
   p.anim+=dt;if(p.bubT>0){p.bubT-=dt;if(p.bubT<=0)p.bub=null;}
+  if(furUpdate(p,dt))return; // furni
   const vis=p.room===S.view,h=hab(p);
   switch(p.state){
     case 'walk':case 'leaving':{const dx=p.tx-p.x,dy=p.ty-p.y,d=Math.hypot(dx,dy);
@@ -1406,7 +1411,7 @@ const DECOR_DRAW={
 };
 const DECOR_POS={plant:[26,57],shelf:[95,30],sofa:[2,92],trophy:[46,28],flowers:[56,108],pond:[90,78],swing:[50,46],birdhouse:[100,40],cushions:[38,100],lights:[16,8],telescope:[94,58],chest:[124,84],hammock:[62,74],gramophone:[58,60],statue:[20,90]};
 function drawDecor(t){
-  S.decor.forEach(k=>{const d=DECOR[k];if(!d||d.room!==S.view)return;const [x,y]=DECOR_POS[k];DECOR_DRAW[k](ctx,x,y,t);});
+  S.decor.forEach(k=>{const d=DECOR[k];if(!d||d.room!==S.view||d.fur)return;const [x,y]=DECOR_POS[k];DECOR_DRAW[k](ctx,x,y,t);});
   const ev=seasonArt();
   if(S.view==='salon'&&ev==='lights')drawWinterLights(t);
   if(S.view==='salon'&&ev==='tree'){const x=34,y=26;for(let i=0;i<5;i++)R(x-i,y+2+i*2,1+i*2,2,'#257179');R(x,y+12,1,2,'#8b5a3c');R(x,y,1,2,'#ffcd75');
@@ -1414,6 +1419,286 @@ function drawDecor(t){
   if(ev==='pumpkin'&&(S.view==='salon'||S.view==='bahce')){const [x,y]=S.view==='salon'?[30,32]:[66,104];R(x,y+1,8,5,'#ef7d57');R(x+1,y,6,7,'#ef7d57');R(x+3,y-1,2,2,'#38b764');
     if(isNight()||isEve()){R(x+2,y+2,1,1,'#ffcd75');R(x+5,y+2,1,1,'#ffcd75');R(x+2,y+4,4,1,'#ffcd75');}}
 }
+// ================= FURNITURE (furni) =================
+// Interactive furniture. Every piece is a DECOR entry with fur:1 (shop section "Mobilya", one fixed place per room) and is drawn
+// in depth order with the pets, so a pet can sit on it, sleep on it, stand in it or hide behind it. Pets choose furniture in think()
+// (species preferences, FPREF) and goSleep(); a sulky cat or shy pet hides behind the sofa (or in the attic tent) until it is cuddled
+// twice, played with, given a treat or fed. While the game is closed pets only fall asleep on furniture: no number changes offline,
+// so the catch-up and the wandering rules stay exactly as they were (the faster nap on furniture counts only while you play).
+Object.assign(BAL,{
+  FUR_USE:.22,              // chance per idle "think" that a floor pet goes to use a piece of furniture in its room
+  FUR_SLEEP:.6,             // chance that a sleepy pet naps on furniture it likes instead of the bed
+  FUR_SLEEP_GAIN:1.3,       // energy comes back this much faster when napping on furniture (while playing; the attic's 1.5 is not added)
+  SULK_HAPPY:35,            // a cat / shy / fussy pet below this happiness may sulk and hide
+  SULK_IGNORE:8*60,SULK_IGNORE_HAPPY:60, // ...or after this many minutes without a cuddle or play while below this happiness (once a day)
+  SULK_CD:3*60,SULK_CD_SELF:60, // no new sulk this long after making up / after coming out by itself
+  SULK_MAX_S:60,            // seconds a pet stays hidden at most (then it comes out by itself)
+  SULK_COAX:2,              // cuddles that bring it out (play, a treat or food bring it out at once)
+  TV_TAP_S:30,              // a tap on the TV turns it on for this many seconds
+});
+Object.assign(DECOR,{
+ dogbed:{n:'Köpek yatağı',room:'salon',lv:4,p:60,fur:1,d:'Yumuşacık bir sepet. Köpekler bayılır, içinde uyuyan çabuk dinlenir.'},
+ tv:{n:'Televizyon',room:'salon',lv:7,p:180,fur:1,d:'Dostlar başına toplanıp çizgi film izler. Açmak için dokun.'},
+ cattree:{n:'Kedi ağacı',room:'salon',lv:9,p:150,fur:1,d:'Kediler tepesine tırmanır, direğinde tırnak biler.'},
+ bench:{n:'Bahçe bankı',room:'bahce',lv:14,p:160,fur:1,d:'Dostlar güneşte oturup dinlenir.'},
+ pool:{n:'Şişme havuz',room:'bahce',lv:16,p:200,fur:1,d:'Köpekler su sıçratmaya bayılır. Kediler pek yaklaşmaz!'},
+ beanbag:{n:'Armut koltuk',room:'cati',lv:17,p:180,fur:1,d:'İçine gömülüp mışıl mışıl uyumalık.'},
+ tent:{n:'Oyun çadırı',room:'cati',lv:19,p:220,fur:1,d:'Utangaç dostların gizli kalesi. Küsen dost içine saklanır.'},
+});
+// Place (x,y = top left, w,h), depth: z = drawn like something standing at that y; zf = a front part (rim) drawn over a pet inside.
+// Spots: where a pet stands (x,y) and how far its picture is lifted (lift) or where its top is (top, hiding); acts it can do there.
+const FURN={
+ sofa:{x:7,y:83,w:45,h:24,z:105,spots:{s1:{x:21,y:107,lift:-10,dir:1,acts:['sit','sleep','tv']},s2:{x:37,y:107,lift:-10,dir:-1,acts:['sit','sleep','tv']},
+   hide:{x:40,y:95,top:78,dir:1,acts:['hide']}}},
+ tv:{x:37,y:44,w:23,h:37,z:80,spots:{r1:{x:66,y:104,dir:-1,acts:['tv']},r2:{x:84,y:110,dir:-1,acts:['tv']},r3:{x:98,y:99,dir:-1,acts:['tv']}}},
+ cattree:{x:132,y:66,w:26,h:51,z:117,spots:{top:{x:146,y:118,lift:-44,dir:-1,acts:['climb','sleep']},mid:{x:139,y:118,lift:-20,dir:-1,acts:['climb']},
+   claw:{x:128,y:118,dir:1,acts:['scratch']}}},
+ dogbed:{x:97,y:85,w:33,h:15,z:87,zf:100.5,spots:{b:{x:113,y:100,lift:0,dir:-1,acts:['sit','sleep']}}},
+ bench:{x:120,y:94,w:37,h:23,z:117,spots:{b1:{x:129,y:118,lift:-12,dir:1,acts:['sit']},b2:{x:147,y:118,lift:-12,dir:-1,acts:['sit']}}},
+ pool:{x:88,y:97,w:34,h:16,z:98,zf:111.5,spots:{w:{x:105,y:109,lift:2,dir:1,acts:['splash']}}},
+ beanbag:{x:64,y:93,w:26,h:20,z:112,spots:{b:{x:77,y:113,lift:-9,dir:-1,acts:['sit','sleep']}}},
+ tent:{x:20,y:62,w:38,h:34,z:93,zf:95.5,spots:{in:{x:46,y:94,lift:1,dir:-1,acts:['sit','sleep','hide']}}},
+};
+// How much each species likes each piece (0 / missing = never by itself). Hamsters, fish, birds and terrarium pets keep to their homes.
+const FPREF={cat:{sofa:2,tv:1.5,cattree:5,dogbed:.3,bench:1,beanbag:3,tent:3},dog:{sofa:4,tv:2,dogbed:5,bench:2,pool:5,beanbag:2,tent:.5},
+ rabbit:{sofa:1,tv:.5,dogbed:1,bench:1,beanbag:1,tent:2},hedgehog:{tent:3,beanbag:1,dogbed:1},fennec:{sofa:2,tv:1,dogbed:2,bench:1,tent:2,cattree:1},
+ squirrel:{cattree:4,bench:2,sofa:.5},redpanda:{cattree:3,sofa:2,beanbag:2,tv:1,tent:1},chameleon:{cattree:2},hamster:{beanbag:.5}};
+const SIT_ANY=['sofa','bench','beanbag','dogbed','tent','tv']; // anyone sits here when you send it (tap the furniture)
+const FURN_HINT={sofa:'Koltuk geldi! Dostların üstünde kestirir. Küsen bir kedi arkasına saklanırsa onu iki kez sev, hemen barışırsınız.',
+ tv:'Televizyon hazır! Ekrana dokun, dostlar başına toplansın. Mobilyaya dokunursan seçili dostun oraya gider.',
+ cattree:'Kedi ağacı kuruldu! Kediler tepesine tırmanır, direğinde tırnak biler.',dogbed:'Köpek yatağı yerinde! Köpekler burada daha çabuk dinlenir.',
+ bench:'Bahçe bankı yerleşti! Dostlar güneşte oturmaya gelir.',pool:'Havuzu doldurdum! Köpekler su sıçratmaya bayılır.',
+ beanbag:'Armut koltuk çatı katında! İçine gömülüp uyumaya bayılırlar.',tent:'Oyun çadırı kuruldu! Utangaç dostlar içinde saklanmayı sever.'};
+const hasF=k=>S.decor.includes(k)&&!!FURN[k];
+const furIn=r=>Object.keys(FURN).filter(k=>hasF(k)&&DECOR[k].room===r);
+const fpref=(p,k)=>(FPREF[p.kind]||{})[k]||0;
+// A pet is "on" furniture while it uses, sleeps on or hides at one of its spots (and stands exactly there).
+function onFur(p){if(!p.fur||!hasF(p.fur)||DECOR[p.fur].room!==p.room||!['fur','sleep','hide'].includes(p.state))return null;
+  const s=FURN[p.fur].spots[p.fsp];if(!s||Math.abs(p.x-s.x)>1||Math.abs(p.y-s.y)>1)return null;return s;}
+function claims(q,k,sk){return q.fur===k&&q.fsp===sk&&alive(q)&&(['fur','sleep','hide'].includes(q.state)||(q.state==='walk'&&q.goal&&q.goal.fur===k));}
+const spotFree=(k,sk,p)=>!S.pets.some(q=>q!==p&&claims(q,k,sk));
+function furTarget(p){const s=onFur(p);if(!s)return 0;
+  if(s.top!=null){const hh=dims(p).h;return s.top-(p.y-hh)-(p.state==='hide'&&p._peekT>0?5:0);}return s.lift||0;}
+function furBob(p){if(p.state!=='fur')return 0;const a=p.fact;
+  if(a==='hug')return -Math.abs(Math.round(Math.sin(p.anim*10)*4));if(a==='splash')return -Math.abs(Math.round(Math.sin(p.anim*9)*2));
+  if(a==='scratch')return Math.floor(p.anim*10)%2;if(a==='tv'&&p._laugh>0)return -Math.abs(Math.round(Math.sin(p.anim*14)*2));return 0;}
+function furLift(p){return Math.round((p._fl!=null?p._fl:furTarget(p))+furBob(p));}
+const furSleepX=p=>Math.max(p.room==='cati'?1.5:1,!S.ev&&p.state==='sleep'&&onFur(p)?BAL.FUR_SLEEP_GAIN:1);
+const tvWatchers=()=>S.pets.filter(p=>p.state==='fur'&&p.fact==='tv'&&onFur(p));
+const tvOn=()=>hasF('tv')&&((S._tvT||0)>0||tvWatchers().length>0);
+// random walk targets never end inside furniture (they go in front of it)
+function furFree(x,y,room){room=room||S.view;furIn(room).forEach(k=>{const F=FURN[k];if(k==='tv')return;if(x>F.x-6&&x<F.x+F.w+6&&y>=F.y&&y<=F.z+2)y=Math.min(118,F.z+4);});return [x,y];}
+// ---- choosing and going
+function pickW(c){const tot=c.reduce((a,e)=>a+e.w,0);let r=Math.random()*tot;for(const e of c){r-=e.w;if(r<=0)return e;}return c[c.length-1];}
+function furSpots(k,p,act){const out=[];
+  if(act==='tv'){Object.keys(FURN.tv.spots).forEach(sk=>out.push(['tv',sk]));if(hasF('sofa'))['s1','s2'].forEach(sk=>out.push(['sofa',sk]));}
+  else Object.entries(FURN[k].spots).forEach(([sk,s])=>{if(act?s.acts.includes(act):s.acts.some(a=>a!=='sleep'&&a!=='hide'))out.push([k,sk]);});
+  return out.filter(([kk,sk])=>spotFree(kk,sk,p));}
+function furAct(k,sk,p){const a=FURN[k].spots[sk].acts.filter(x=>x!=='sleep'&&x!=='hide');if(k==='sofa'&&tvOn())return 'tv';return a.includes('sit')?'sit':a[0];}
+// send a pet to a piece of furniture (k='tv' means: watch TV, on the floor or on the sofa)
+function furGo(p,k,force){if(hab(p)!=='floor'||!hasF(k)||DECOR[k].room!==p.room)return false;
+  if(!fpref(p,k)&&!(force&&SIT_ANY.includes(k)))return false;
+  let act=k==='tv'?'tv':null;if(k==='cattree')act=p.kind==='cat'&&Math.random()<.35?'scratch':'climb';
+  let c=furSpots(k,p,act);if(!c.length&&k==='cattree'){act='climb';c=furSpots(k,p,act);}if(!c.length)return false;
+  const [kk,sk]=rnd(c);const s=FURN[kk].spots[sk];act=act||furAct(kk,sk,p);
+  p.fur=kk;p.fsp=sk;goTo(p,s.x,s.y,{fur:kk,sp:sk,act});return true;}
+function pickFur(p){const c=furIn(p.room).map(k=>({k,w:fpref(p,k)*(k==='tv'&&tvOn()?3:1)})).filter(e=>e.w>0);return c.length?pickW(c).k:null;}
+function sleepSpots(p,room){const c=[];furIn(room).forEach(k=>{const w=fpref(p,k);if(!w)return;
+  Object.entries(FURN[k].spots).forEach(([sk,s])=>{if(s.acts.includes('sleep')&&spotFree(k,sk,p))c.push({k,sk,w});});});return c;}
+function furSleepGo(p){if(hab(p)!=='floor'||S.tut<99||Math.random()>BAL.FUR_SLEEP)return false;const c=sleepSpots(p,p.room);if(!c.length)return false;
+  const e=pickW(c),s=FURN[e.k].spots[e.sk];p.fur=e.k;p.fsp=e.sk;goTo(p,s.x,s.y,{fur:e.k,sp:e.sk,act:'sleep'});return true;}
+// offline: a pet that falls asleep may curl up on furniture it likes (only where it sleeps; no numbers change)
+function furSleepOff(p){if(hab(p)!=='floor'||p.room==='bahce'||Math.random()>BAL.FUR_SLEEP)return;const c=sleepSpots(p,p.room);if(!c.length)return;
+  const e=pickW(c),s=FURN[e.k].spots[e.sk];p.fur=e.k;p.fsp=e.sk;p.x=s.x;p.y=s.y;p.dir=s.dir;}
+const furKeep=p=>!!onFur(p);
+// ---- sulking: gentle, short, always fixable
+function hideSpot(p){if(p.room==='cati'&&hasF('tent')&&spotFree('tent','in',p))return ['tent','in'];if(hasF('sofa')&&spotFree('sofa','hide',p))return ['sofa','hide'];return null;}
+function attAt(p){if(p.attAt==null)p.attAt=S.gm;return Math.max(p.attAt,p.lastPetT||0);}
+function sulkWhy(p){
+  if(hab(p)!=='floor'||S.tut<99||!alive(p)||p.sick||p.hunger<30||p.energy<20||S.gm<(p.sulkCD||0))return null;
+  if(!(p.kind==='cat'||p.trait==='utangac'||p.trait==='nazli'))return null;
+  if(p.happy<BAL.SULK_HAPPY)return 'sad';
+  if(S.gm-attAt(p)>BAL.SULK_IGNORE&&p.happy<BAL.SULK_IGNORE_HAPPY&&p.sulkDay!==dayIdx())return 'ignored';return null;}
+function furHide(p){const hs=hideSpot(p);if(!hs)return false;const [k,sk]=hs,s=FURN[k].spots[sk];if(sulkWhy(p)==='ignored')p.sulkDay=dayIdx();
+  p.fur=k;p.fsp=sk;bubble(p,'anger',2);const go=()=>{p.fur=k;p.fsp=sk;goTo(p,s.x,s.y,{fur:k,sp:sk,act:'hide'});};
+  if(DECOR[k].room===p.room)go();else toRoom(p,DECOR[k].room,go);return true;}
+function furThink(p){
+  if(S.tut<99||hab(p)!=='floor')return false;
+  if(sulkWhy(p)&&Math.random()<.6&&furHide(p))return true;
+  if(tvOn()&&p.room==='salon'&&fpref(p,'tv')&&Math.random()<.5&&furGo(p,'tv'))return true;
+  if(Math.random()<BAL.FUR_USE){const k=pickFur(p);if(k&&furGo(p,k))return true;}
+  return false;}
+function furArrive(p,g){const s=hasF(g.fur)&&FURN[g.fur].spots[g.sp];
+  if(!s||S.pets.some(q=>q!==p&&q.fur===g.fur&&q.fsp===g.sp&&['fur','sleep','hide'].includes(q.state))){p.state='idle';p.timer=1;return;}
+  p.fur=g.fur;p.fsp=g.sp;p.x=s.x;p.y=s.y;const a=g.act,vis=p.room===S.view;
+  p.dir=a==='tv'?(p.x<48?1:-1):s.dir;
+  if(a==='sleep'){p.state='sleep';return;}
+  if(a==='hide'){p.state='hide';p.timer=BAL.SULK_MAX_S*(.7+Math.random()*.3);p._coax=0;p._hb=1;
+    if(vis)blip(196,.15,'triangle',.05);
+    if(!S.furHid&&vis){S.furHid=1;say(`${p.name} sana küstü ve saklandı! Onu iki kez sev ya da birlikte oyna, hemen barışırsınız.`,{urgent:true});}return;}
+  p.state='fur';p.fact=a;p._laugh=0;p.timer={sit:6+Math.random()*3,tv:10+Math.random()*4,climb:7+Math.random()*3,scratch:2.6,splash:4.5}[a]||5;
+  if(a==='climb'&&vis)[523,659,784].forEach((n,i)=>setTimeout(()=>blip(n,.04),i*70));
+  if(a==='splash'&&vis)blip(300,.12,'sine',.05);
+  if(a==='climb')bubble(p,'star',1.4);}
+// made up: a hop out in front, hearts, happier; no new sulk for a while
+function furOut(p){const k=p.fur,F=FURN[k]||FURN.sofa,oldTop=p.y-dims(p).h+furLift(p);const nx=k==='tent'?F.x+F.w/2+6:F.x+F.w+8,ny=k==='tent'?F.z+10:F.z+4;
+  p.x=clamp(nx,16,146);p.y=clamp(ny,88,118);p._fl=Math.min(0,oldTop-(p.y-dims(p).h));p._peekT=0;p.fur=null;p.fsp=null;p.goal=null;}
+function furMakeUp(p){furOut(p);p.state='fur';p.fact='hug';p.timer=1.8;p.dir=p.x<80?1:-1;p.attAt=S.gm;p.sulkCD=S.gm+BAL.SULK_CD;p._coax=0;
+  p.happy=clamp(p.happy+12*tm(p,'petJoy'));bond(p,2);puffAt(p,'heart',3);bubble(p,'heart',2);toast(`${p.name} ile barıştınız!`);jingle([659,784,988,1318]);}
+function furUnhide(p){furOut(p);p.state='idle';p.timer=1+Math.random();p.sulkCD=S.gm+BAL.SULK_CD_SELF;p.happy=clamp(p.happy+3);bubble(p,'broken',1.5);}
+// called on every cuddle / play / treat / Flix job: brings a hiding pet out (cuddles: the second one); otherwise counts as attention
+function furCoax(p,how){if(!p)return false;if(p.state!=='hide'){if(['pet','play','treat'].includes(how))p.attAt=S.gm;return false;}
+  if(how==='pet'){p._coax=(p._coax||0)+1;if(p._coax<BAL.SULK_COAX){p._peekT=1.6;p._hb=2.5;bubble(p,'broken',1.6);toast(`${p.name} biraz yumuşadı. Bir kez daha sev!`);return true;}}
+  if(['pet','play','treat','food'].includes(how))furMakeUp(p);else furUnhide(p);return true;}
+function furUpdate(p,dt){
+  const tg=furTarget(p);if(p._fl==null)p._fl=tg;else{p._fl+=(tg-p._fl)*Math.min(1,dt*8);if(Math.abs(tg-p._fl)<.4)p._fl=tg;}
+  if(p._peekT>0)p._peekT-=dt;
+  const vis=p.room===S.view;
+  if(p.state==='hide'){
+    if(!onFur(p)){p.state='idle';p.timer=1;return true;}
+    p.timer-=dt;p._hb-=dt;if(p._hb<=0){p._hb=3+Math.random()*2.5;p._peekT=1.1;bubble(p,'anger',1.6);if(vis)blip(220,.05,'triangle',.03);}
+    if(S.bowls[p.id]&&p.hunger<60){furMakeUp(p);return true;}
+    if(p.timer<=0||p.energy<12||p.sick||p.hunger<20)furUnhide(p);
+    return true;}
+  if(p.state!=='fur')return false;
+  const a=p.fact;p.timer-=dt;
+  if(a==='tv'){if(p._laugh>0)p._laugh-=dt;else if(Math.random()<dt*.25){p._laugh=.8;if(vis)puffAt(p,Math.random()<.5?'heart':'note',1);}
+    if(!tvOn())p.timer=Math.min(p.timer,.1);}
+  if(a==='scratch'&&vis&&Math.random()<dt*12)parts.push({x:p.x+12,y:p.y-8-Math.random()*8,vx:4+Math.random()*8,vy:-6,g:60,t:.5,kind:'dirt',room:p.room});
+  if(a==='splash'&&vis&&Math.random()<dt*14)parts.push({x:p.x+(Math.random()-.5)*20,y:p.y-4,vx:(Math.random()-.5)*30,vy:-26-Math.random()*14,g:120,t:.7,kind:'drop',room:p.room});
+  if(a==='sit'&&p.fur==='beanbag'&&vis&&Math.random()<dt*.3)puffAt(p,'heart',1);
+  if(S.bowls[p.id]&&p.hunger<60&&a!=='hug')p.timer=0;
+  if(p.timer<=0){const j=tm(p,'toyJoy'),like=fpref(p,p.fur)>=3?1.3:1;
+    if(a==='sit'){p.happy=clamp(p.happy+6*j*like);p.energy=clamp(p.energy+3);bubble(p,'heart',1.4);}
+    else if(a==='tv'){p.happy=clamp(p.happy+(10+(tvWatchers().length>1?3:0))*j);bubble(p,'heart',1.4);}
+    else if(a==='climb'||a==='scratch'){p.happy=clamp(p.happy+(a==='climb'?10:6)*j*like);p.energy=clamp(p.energy-2);bubble(p,'heart',1.4);}
+    else if(a==='splash'){p.happy=clamp(p.happy+12*j);p.energy=clamp(p.energy-4);bubble(p,'heart',1.4);}
+    p.state='idle';p.timer=1.5+Math.random()*2;p.fact=null;}
+  return true;}
+// ---- taps on furniture: the TV turns on/off; anything else: the selected pet goes there
+function furHideBox(p){const F=FURN[p.fur];return {x0:F.x,x1:F.x+F.w,y0:Math.min(F.y,p.y-dims(p).h+furLift(p))-2,y1:F.z+2};}
+function inFur(k,x,y){const F=FURN[k];return x>=F.x&&x<=F.x+F.w&&y>=F.y&&y<=Math.max(F.z,F.zf||0)+2;}
+function tvSwitch(on){if(on){S._tvT=BAL.TV_TAP_S;toast('Televizyon açıldı');jingle([523,784]);F._tvRoll=Math.random()<.7;
+    S.pets.filter(p=>alive(p)&&p.room==='salon'&&hab(p)==='floor'&&['idle','walk'].includes(p.state)&&!p.goal&&fpref(p,'tv')&&Math.random()<.85).forEach(p=>furGo(p,'tv'));}
+  else{S._tvT=0;tvWatchers().forEach(p=>{p.state='idle';p.timer=1;p.fact=null;});toast('Televizyon kapandı');blip(330,.08);}}
+function furTap(x,y){const k=furIn(S.view).find(k=>inFur(k,x,y));if(!k)return false;
+  if(k==='tv'){tvSwitch(!tvOn());return true;}
+  const p=sel();if(!p||!alive(p)||hab(p)!=='floor'||p.room!==S.view||['sleep','care','hide','eat'].includes(p.state))return false;
+  if(furGo(p,k,true))blip(600,.03);else{bubble(p,'anger',1.2);toast(`${p.name} oraya gitmek istemiyor`);}
+  return true;}
+function furBought(k){furFixToys();if(k==='tv'){tvSwitch(true);}
+  else{const c=S.pets.filter(p=>alive(p)&&p.room===DECOR[k].room&&hab(p)==='floor'&&!['sleep','care','eat'].includes(p.state)&&fpref(p,k));const p=c.find(q=>q.id===S.sel)||c[0];if(p){p.goal=null;furGo(p,k,true);}}
+  if(FURN_HINT[k]&&!(S.furTip||[]).includes(k)){S.furTip=(S.furTip||[]).concat(k);say(FURN_HINT[k]);}}
+// toys standing where furniture now is move to a free place
+function furFixToys(){Object.keys(ROOMS).forEach(r=>{const fs=furIn(r).filter(k=>k!=='tv');if(!fs.length)return;
+  const bad=(x,y)=>fs.some(k=>{const F=FURN[k];return x>F.x-10&&x<F.x+F.w+10&&y>=F.y-2&&y<=F.z+12;})||(r==='salon'&&y>=104&&x<28+floorPets().length*20+10);
+  S.toys.filter(o=>o.room===r&&!TOYS[o.id].hab).forEach(o=>{if(!bad(o.x,o.y))return;
+    const cand=SLOTS[r].concat([[60,92],[72,112],[90,92],[118,104],[64,116],[100,116],[40,92],[120,92]]);
+    const c=cand.find(([x,y])=>!bad(x,y)&&!S.toys.some(q=>q!==o&&q.room===r&&Math.abs(q.x-x)<16&&Math.abs(q.y-y)<10));if(c){o.x=c[0];o.y=c[1];}});});}
+// ---- Flix joins when the TV is on
+function furFlix(dt,want){
+  if(F.state==='tv'){
+    if(want||!tvOn()||S.view!=='salon'||F.room!=='salon'){F._go=false;if(want&&F.room===S.view){F.state='idle';F.linger=0;}else{F.state='out';F.dir=1;}return false;}
+    if(F._go){if(moveF(dt,40))F._go=false;}else{F.dir=-1;if(Math.random()<dt*.35)puff(F.x-8,F.y-46,'note',1,{room:'salon'});}
+    return true;}
+  if(F.state==='off'&&!want&&S.started&&S.view==='salon'&&F._tvRoll&&tvWatchers().length&&!F.job&&!F.jobs.length){
+    F._tvRoll=false;F.room='salon';F.x=-18;F.y=112;F.dir=1;F.state='tv';F._go=true;F.tx=120;F.ty=96;return true;}
+  return false;}
+// ---- status line and panel hint
+function furStatus(p){
+  if(p.state==='hide')return p.fur==='tent'?'çadıra saklandı':'koltuğun arkasına saklandı';
+  if(p.state==='fur'&&p.fact==='hug')return 'barıştı, çok mutlu';
+  if(!onFur(p))return null;const k=p.fur,sl=p.state==='sleep',a=p.fact;
+  if(a==='tv'&&!sl)return 'televizyon izliyor';
+  if(k==='sofa')return sl?'koltukta uyuyor':'koltukta keyif yapıyor';
+  if(k==='cattree')return sl?'kedi ağacında uyuyor':a==='scratch'?'tırnaklarını biliyor':p.fsp==='top'?'kedi ağacının tepesinde':'kedi ağacına tırmandı';
+  if(k==='dogbed')return sl?'köpek yatağında uyuyor':'köpek yatağında dinleniyor';
+  if(k==='bench')return 'bankta oturuyor';if(k==='pool')return 'havuzda su sıçratıyor';
+  if(k==='beanbag')return sl?'armut koltukta uyuyor':'armut koltukta keyif yapıyor';
+  if(k==='tent')return sl?'çadırda uyuyor':'çadırda dinleniyor';return null;}
+// ---- drawing (in depth order with the pets; see render)
+const QQ=(c,x,y)=>(a,b,w,h,col)=>{c.fillStyle=col;c.fillRect(x+a,y+b,w,h);};
+const INK='#1a1c2c';
+function tvScreen(c,x,y,t,on){const Q=QQ(c,x,y);
+  if(!on){Q(0,0,12,10,'#253040');Q(1,1,3,1,'#566c86');Q(1,2,1,2,'#566c86');return;}
+  const sc=Math.floor(t/3)%4,u=t%3;
+  if(sc===0){Q(0,0,12,7,'#41a6f6');Q(0,7,12,3,'#38b764');Q(2,1,3,1,'#f4f4f4');const bx=1+Math.floor(t*5)%9,by=5-Math.round(Math.abs(Math.sin(t*5))*4);Q(bx,by,2,2,'#e22511');}
+  else if(sc===1){Q(0,0,12,10,'#29366f');Q(0,0,12,2,'#3b5dc9');const fx=Math.floor(t*4)%16-3;Q(fx,5,3,2,'#ef7d57');Q(fx-1,4,1,4,'#ef7d57');Q(fx+2,5,1,1,INK);
+    Q(9,8-Math.floor(t*3)%7,1,1,'#73eff7');Q(4,9-Math.floor(t*2+3)%8,1,1,'#73eff7');Q(0,9,12,1,'#ffcd75');}
+  else if(sc===2){Q(0,0,12,10,'#ffcd75');Q(3,2,6,6,'#e22511');Q(3,1,1,1,'#e22511');Q(8,1,1,1,'#e22511');
+    if(Math.floor(t*2)%4){Q(4,4,1,1,'#f4f4f4');Q(7,4,1,1,'#f4f4f4');}Q(5,6,2,1,'#5a0f18');Q(2,8,8,1,'#c81e10');}
+  else{Q(0,0,12,10,'#5d275d');const k=Math.floor(t*3)%2;Q(4-k,3-k,2+k,1,'#e8829e');Q(7,3-k,2+k,1,'#e8829e');Q(4-k,4-k,5+2*k,2+k,'#e8829e');Q(5,6,3,1,'#e8829e');Q(6,7,1,1,'#e8829e');
+    if(Math.floor(t*4)%2)Q(1,1,1,1,'#ffcd75');else Q(10,8,1,1,'#ffcd75');}
+  if(u<.2)for(let i=0;i<24;i++)Q(Math.floor(Math.random()*12),Math.floor(Math.random()*10),1,1,i%2?'#c2d3dd':'#566c86');
+  Q(0,Math.floor(t*14)%10,12,1,'rgba(255,255,255,.14)');}
+const FDRAW={
+ sofa:(c,x,y,t)=>{const Q=QQ(c,x,y),B1='#29366f',B2='#3b5dc9',B3='#41a6f6',B4='#73eff7';
+   Q(3,0,39,1,INK);Q(2,1,41,12,INK);Q(3,1,39,11,B2);Q(3,1,39,2,B3);Q(22,3,1,8,B1);Q(12,5,1,1,B1);Q(32,5,1,1,B1);
+   Q(1,12,43,9,INK);Q(2,12,41,6,B3);Q(2,12,41,1,B4);Q(2,17,41,3,B1);Q(22,13,1,4,B2);
+   Q(9,6,9,7,INK);Q(10,7,7,5,'#ffcd75');Q(10,7,7,1,'#fff2b0');Q(13,9,1,1,'#ef7d57');
+   Q(0,7,8,15,INK);Q(1,8,6,13,B1);Q(1,8,6,2,B2);Q(37,7,8,15,INK);Q(38,8,6,13,B1);Q(38,8,6,2,B2);
+   Q(3,21,3,3,INK);Q(39,21,3,3,INK);
+   const h=S&&S.pets.find(p=>p.state==='hide'&&p.fur==='sofa'&&onFur(p));
+   if(h){const col=(h.coat&&(h.coat.w||h.coat.B))||'#f4f4f4',tip=(h.coat&&(h.coat.s||h.coat.b||h.coat.S))||col,sw=Math.round(Math.sin((t||0)*4));
+     [[-1,15],[-3,14],[-4,12+sw],[-5,10+sw]].forEach(([a,b],i)=>{Q(a-1,b-1,4,4,INK);});[[-1,15],[-3,14],[-4,12+sw],[-5,10+sw]].forEach(([a,b],i)=>Q(a,b,2,2,i===3?tip:col));}},
+ tv:(c,x,y,t)=>{const Q=QQ(c,x,y),on=tvOn();
+   for(let i=0;i<7;i++){Q(8-Math.round(i*.45),7-i,1,1,'#94b0c2');Q(14+Math.round(i*.45),7-i,1,1,'#94b0c2');}Q(4,0,2,1,'#e22511');Q(17,0,2,1,'#e22511');
+   Q(2,7,19,16,INK);Q(3,8,17,14,'#566c86');Q(3,8,17,1,'#94b0c2');tvScreen(c,x+4,y+10,t||0,on);Q(4,9,12,1,'#333c57');
+   Q(17,10,2,2,on?'#a7f070':'#ffcd75');Q(17,14,2,2,'#94b0c2');Q(17,17,2,1,INK);Q(17,19,2,1,INK);
+   Q(0,23,23,13,INK);Q(1,24,21,11,'#a86b45');Q(1,24,21,1,'#c08552');Q(2,26,9,8,'#8b5a3c');Q(12,26,9,8,'#8b5a3c');Q(9,30,1,1,'#ffcd75');Q(13,30,1,1,'#ffcd75');
+   Q(1,36,2,1,INK);Q(20,36,2,1,INK);},
+ cattree:(c,x,y,t)=>{const Q=QQ(c,x,y),C1='#b55088',C2='#5d275d',R1='#d9a066',R2='#b5784a';
+   Q(9,11,7,37,INK);Q(10,11,5,37,R1);for(let b=12;b<47;b+=2)Q(10,b,5,1,R2);
+   Q(2,35,5,13,INK);Q(3,35,3,13,R1);for(let b=36;b<47;b+=2)Q(3,b,3,1,R2);
+   Q(0,30,17,5,INK);Q(1,31,15,2,C1);Q(1,31,15,1,'#e8829e');Q(1,33,15,1,C2);
+   const sw=Math.round(Math.sin((t||0)*2.5)*1.5);Q(14,35,1,5,INK);Q(13+sw,40,3,3,'#ffcd75');Q(14+sw,40,1,1,'#fff2b0');
+   Q(4,5,22,8,INK);Q(5,6,20,4,C1);Q(5,6,20,1,'#e8829e');Q(5,10,20,2,C2);Q(5,3,3,3,INK);Q(22,3,3,3,INK);Q(6,4,1,2,C1);Q(23,4,1,2,C1);
+   Q(0,46,26,5,INK);Q(1,47,24,2,C1);Q(1,47,24,1,'#e8829e');Q(1,49,24,1,C2);},
+ dogbed:(c,x,y,t,front)=>{const Q=QQ(c,x,y);for(let r=front?9:0;r<15;r++){const w=Math.round(Math.sqrt(Math.max(0,1-((r-7)/7.6)**2))*16.5);if(w<1)continue;
+     Q(16-w,r,w*2+1,1,INK);if(w>1)Q(17-w,r,w*2-1,1,(r+Math.floor((16-w)/2))%2?'#8b5a3c':'#a86b45');
+     if(!front&&r>=3&&r<=10){const wi=w-3;if(wi>0){Q(17-wi,r,wi*2-1,1,'#3b5dc9');if(r%2===0)for(let i=18-wi;i<16+wi;i+=4)Q(i+(r%4?2:0),r,1,1,'#73eff7');}}}
+   if(front){Q(4,9,25,1,'#c08552');Q(14,11,5,2,'#f4f4f4');Q(13,11,1,1,'#f4f4f4');Q(19,12,1,1,'#f4f4f4');}},
+ bench:(c,x,y)=>{const Q=QQ(c,x,y),W='#d9a066',WL='#ffcd75',WD='#8b5a3c',L='#5a3a26',N=37;
+   Q(3,0,3,23,INK);Q(N-6,0,3,23,INK);Q(4,0,1,23,L);Q(N-5,0,1,23,L);
+   [0,5].forEach(b=>{Q(1,b,N-2,4,INK);Q(2,b+1,N-4,2,W);Q(2,b+1,N-4,1,WL);for(let i=8;i<N-6;i+=9)Q(i,b+1,1,2,WD);});
+   Q(0,10,N,5,INK);Q(1,11,N-2,2,W);Q(1,11,N-2,1,WL);Q(1,13,N-2,1,WD);
+   Q(2,15,3,8,INK);Q(N-5,15,3,8,INK);Q(3,15,1,8,L);Q(N-4,15,1,8,L);},
+ pool:(c,x,y,t,front)=>{const Q=QQ(c,x,y);for(let r=0;r<16;r++){const w=Math.round(Math.sqrt(Math.max(0,1-((r-7.5)/8)**2))*17);if(w<1)continue;
+     const ri=r-7.5,wi=Math.abs(ri)<5?Math.round(Math.sqrt(1-(ri/5)**2)*14):0;
+     if(front&&r<9)continue;
+     const ring=(a,b)=>{for(let i=a;i<b;i++)Q(i,r,1,1,(i+r)%6<2?'#f4f4f4':'#e8829e');};
+     Q(17-w-1,r,1,1,INK);Q(17+w,r,1,1,INK);
+     if(wi>0){ring(17-w,17-wi);ring(17+wi,17+w);if(!front||r>=9){Q(17-wi,r,wi*2,1,'#41a6f6');if((r+Math.floor((t||0)*3))%4===0)Q(17-wi+((r*5+Math.floor((t||0)*6))%(wi*2)),r,3,1,'#73eff7');}}
+     else ring(17-w,17+w);
+     if(r===0||r===15)Q(17-w,r,w*2,1,INK);}},
+ beanbag:(c,x,y,t)=>{const Q=QQ(c,x,y),busy=S&&S.pets.some(p=>p.fur==='beanbag'&&onFur(p)),W=[5,8,10,11,12,12,13,13,13,13,13,13,13,13,13,13,13,12,11,9];
+   for(let r=busy?3:0;r<20;r++){const w=Math.min(13,W[r]+(busy&&r>8?0:0)),xx=13-w;Q(xx-1,r,w*2+2,1,INK);Q(xx,r,w*2,1,'#e8829e');Q(xx+w*2-4,r,4,1,'#b55088');
+     if(r<8&&r>(busy?3:0))Q(xx+2,r,2,1,'#ffb3c8');}
+   Q(0,19,26,1,INK);Q(12,busy?6:4,1,3,'#b55088');},
+ tent:(c,x,y,t,front)=>{const Q=QQ(c,x,y),H=34,M=19;
+   if(!front){Q(M,-6,1,7,'#5a3a26');const f=Math.floor((t||0)*3)%2;Q(M+1,-6,5,2,'#e22511');Q(M+1+f,-4,4,1,'#e22511');}
+   for(let r=0;r<H;r++){const hw=Math.round(r*M/(H-1)),a=M-hw,b=M+hw;const ow=r>=12?(r<16?[2,4,6,7][r-12]:8):0;
+     for(let i=a;i<=b;i++){const inOpen=ow&&i>M-ow&&i<M+ow;if(front&&inOpen)continue;
+       Q(i,r,1,1,i===a||i===b?INK:inOpen?(r>H-5?'#3a2420':'#5a3a26'):(Math.floor((i+2)/5)%2?'#ffcd75':'#ef7d57'));}
+     if(ow){Q(M-ow,r,1,1,'#b13e53');Q(M+ow,r,1,1,'#b13e53');}}
+   Q(M-9,20,3,2,'#b13e53');Q(M+7,20,3,2,'#b13e53');Q(-1,H-1,M*2+3,1,INK);if(!front){Q(-2,H-2,2,2,'#5a3a26');Q(M*2+1,H-2,2,2,'#5a3a26');}},
+};
+FDRAW.tentF=(c,x,y,t)=>FDRAW.tent(c,x,y,t,true);FDRAW.dogbedF=(c,x,y,t)=>FDRAW.dogbed(c,x,y,t,true);FDRAW.poolF=(c,x,y,t)=>FDRAW.pool(c,x,y,t,true);
+function furEnts(ents,t){furIn(S.view).forEach(k=>{const F=FURN[k];ents.push({y:F.z,f:()=>FDRAW[k](ctx,F.x,F.y,t)});
+  if(F.zf!=null)ents.push({y:F.zf,f:()=>FDRAW[k+'F'](ctx,F.x,F.y,t)});});}
+// after the night shade: the TV screen glows, with a soft light on the floor
+function furAfter(t,dt){if(S._tvT>0)S._tvT-=dt;
+  if(S.view!=='salon'||!hasF('tv')||!tvOn())return;const F=FURN.tv,fl=.07+.04*Math.abs(Math.sin(t*7))+(isNight()?.06:0);
+  ctx.fillStyle=`rgba(115,239,247,${fl})`;ctx.beginPath();ctx.moveTo(F.x+4,F.y+20);ctx.lineTo(F.x+16,F.y+20);ctx.lineTo(F.x+60,118);ctx.lineTo(F.x+2,118);ctx.closePath();ctx.fill();
+  if(isNight())tvScreen(ctx,F.x+4,F.y+10,t,true);}
+const furIcon={};function furImg(k){if(!furIcon[k]){const F=FURN[k],c=document.createElement('canvas');c.width=F.w+6;c.height=F.h+12;const g=c.getContext('2d');
+  FDRAW[k](g,2,9,1.2);if(FDRAW[k+'F'])FDRAW[k+'F'](g,2,9,1.2);const u=document.createElement('canvas');u.width=c.width*3;u.height=c.height*3;const ug=u.getContext('2d');ug.imageSmoothingEnabled=false;ug.drawImage(c,0,0,u.width,u.height);furIcon[k]=u.toDataURL();}return furIcon[k];}
+function furShop(){let h='<h3>Mobilya</h3><p class="note" style="margin:0 0 4px">Dostların mobilyaları kullanır: üstünde uyur, televizyon izler, tırmanır. Bir mobilyaya dokunursan seçili dostun oraya gider.</p>';
+  Object.entries(DECOR).filter(([k,d])=>d.fur).sort((x,y)=>x[1].lv-y[1].lv).forEach(([k,d])=>{const owned=S.decor.includes(k),lock=S.level<d.lv&&!owned,noRoom=!roomOpen(d.room);
+    h+=shopItem(furImg(k),d.n,`${d.d} (${ROOMS[d.room].n})`,d.p,'d:'+k,owned||lock||noRoom||S.coins<d.p,owned?'Evde':lock?lockLbl(d.lv):noRoom?`<img src="${IC.lock}" alt=""> ${ROOMS[d.room].n}`:null);});
+  return h;}
+if(!NATIVE)setTimeout(()=>{if(window.__paty)Object.assign(window.__paty,{FURN,FPREF,furGo,furHide,furCoax,sulkWhy,onFur,tvOn,tvSwitch,furTap,furFixToys,furLift,updatePet,think,offlineBrain,normalizePets});},0);
+setTimeout(()=>{if(S)furFixToys();},0);
 function drawGarden(t){
   const sky=skyCol();R(0,0,160,60,sky);
   if(isNight()){[[20,8],[50,14],[90,6],[120,18],[140,9],[70,24],[30,30]].forEach(([x,y])=>R(x,y,1,1,'#ffcd75'));R(128,8,8,8,'#f4f4f4');R(131,8,5,6,'#1a1c2c');}
@@ -1460,9 +1745,10 @@ function drawPet(p,t){
   if(p.state==='eat'||p.state==='dig')yoff=Math.floor(p.anim*6)%2;
   if(p.state==='social'&&p.partner==='fight')sx=Math.round(Math.sin(p.anim*40));
   if(h==='tank')yoff=Math.round(Math.sin(p.anim*2)*1);
+  const fl=h==='floor'?furLift(p):0;yoff+=fl; // furni
   const x=Math.round(p.x-w/2+sx),y=Math.round(p.y-hh+yoff);
   if(p.state==='gone_out')ctx.globalAlpha=Math.max(0,p.timer/1.6);
-  if(h==='floor'||(h==='cage'&&p.out)){ctx.fillStyle='rgba(26,28,44,.3)';const sy=h==='cage'?Math.min(118,p.y+40):p.y;ctx.fillRect(Math.round(p.x-w/2+3),Math.round(sy),Math.max(2,w-6),2);}
+  if((h==='floor'&&Math.abs(fl)<2)||(h==='cage'&&p.out)){ctx.fillStyle='rgba(26,28,44,.3)';const sy=h==='cage'?Math.min(118,p.y+40):p.y;ctx.fillRect(Math.round(p.x-w/2+3),Math.round(sy),Math.max(2,w-6),2);}
   drawSpr(ctx,s.rows,s.map,x,y,p.dir<0,k);
   if(p.sick&&p.state!=='sleep'){ctx.fillStyle='rgba(56,183,100,.25)';ctx.fillRect(x,y,w,hh);}
   ctx.globalAlpha=1;
@@ -1477,7 +1763,7 @@ function drawPet(p,t){
 }
 function drawFlix(){
   if(F.state==='off'||F.room!==S.view)return;
-  const walking=F.state==='walk'||F.state==='out'||(F.state==='job'&&F.job&&F.job.phase==='go');
+  const walking=F.state==='walk'||F.state==='out'||(F.state==='tv'&&F._go)||(F.state==='job'&&F.job&&F.job.phase==='go');
   const working=F.state==='job'&&F.job&&F.job.phase==='work';
   const talking=D.cur&&D.shown<(D.txt||'').length&&Math.floor(F.anim*8)%2;
   const rows=walking?(Math.floor(F.anim*8)%2?SPR.flixB:SPR.flixA):(talking||(working&&Math.floor(F.anim*6)%2)?SPR.flixT:SPR.flixA);
@@ -1525,14 +1811,15 @@ function render(t,dt){
   const ents=[];S.toys.filter(o=>o.room===S.view&&!TOYS[o.id].hab).forEach(o=>ents.push({y:o.y-6,f:()=>drawToy(o,t)}));
   S.pets.filter(p=>inRoom(p)&&hab(p)==='floor').forEach(p=>ents.push({y:p.y,f:()=>drawPet(p,t)}));
   if(F.state!=='off')ents.push({y:F.y,f:drawFlix});
+  furEnts(ents,t); // furni
   ents.sort((a,b)=>a.y-b.y).forEach(e=>e.f());
   S.pets.filter(p=>inRoom(p)&&hab(p)==='cage'&&(p.out||p.state==='leaving'||p.state==='gone_out')).forEach(p=>drawPet(p,t));
-  drawJobFX();drawParts(dt);drawNight();
+  drawJobFX();drawParts(dt);drawNight();furAfter(t,dt);
   if(!S.started){ctx.fillStyle='rgba(26,28,44,.35)';ctx.fillRect(0,0,160,120);}
 }
 
 // ================= INPUT (room) =================
-function petBox(p){const d=dims(p);return {x0:p.x-d.w/2-2,x1:p.x+d.w/2+2,y0:p.y-d.h-2,y1:p.y+3};}
+function petBox(p){if(p.state==='hide'&&onFur(p))return furHideBox(p);const d=dims(p),l=hab(p)==='floor'?furLift(p):0;return {x0:p.x-d.w/2-2,x1:p.x+d.w/2+2,y0:p.y-d.h-2+l,y1:p.y+3+l};}
 cv.addEventListener('pointerdown',ev=>{
   if(!S.started)return;
   const r=cv.getBoundingClientRect(),x=(ev.clientX-r.left)/r.width*160,y=(ev.clientY-r.top)/r.height*120;
@@ -1540,7 +1827,7 @@ cv.addEventListener('pointerdown',ev=>{
   if(di>=0){S.dirt.splice(di,1);S.coins++;S.c.dirt++;addXP(1);puff(x,y-3,'coin');blip(1200,.05);refresh();return;}
   // a pet under Flix gets the tap (cuddle); Flix himself only takes taps that hit no pet
   const flixHit=(F.state==='idle'||F.state==='job')&&F.room===S.view&&Math.abs(F.x-x)<16&&y>F.y-44&&y<F.y+3&&D.cur;
-  let hit=S.pets.filter(p=>p.room===S.view&&alive(p)).sort((a,b)=>(hab(b)==='floor')-(hab(a)==='floor')||b.y-a.y).find(p=>{const b=petBox(p);return x>b.x0&&x<b.x1&&y>b.y0&&y<b.y1;});
+  let hit=S.pets.filter(p=>p.room===S.view&&alive(p)).sort((a,b)=>(hab(b)==='floor')-(hab(a)==='floor')||(a.state==='hide')-(b.state==='hide')||b.y-a.y).find(p=>{const b=petBox(p);return x>b.x0&&x<b.x1&&y>b.y0&&y<b.y1;});
   if(!hit&&S.view==='salon'){
     const inB=b=>x>b.x&&x<b.x+b.w&&y>b.y&&y<b.y+b.h;
     const which=inB(TANK)?'tank':inB(TERRA)?'terra':inB(CAGE)?'cage':'-';
@@ -1549,12 +1836,14 @@ cv.addEventListener('pointerdown',ev=>{
   }
   if(hit){if(S.sel===hit.id){wake(hit);petIt(hit);}else{S.sel=hit.id;blip(740,.04);}refresh();return;}
   if(flixHit){talkEl.click();return;}
+  if(furTap(x,y)){refresh();return;} // furni
   const p=sel();if(p&&alive(p)&&hab(p)==='floor'&&p.room===S.view&&y>84&&!['sleep','care'].includes(p.state)){goTo(p,x,y,null);blip(600,.03);}
 });
 // Cuddles: every tap shows hearts, but a pet counts one cuddle per PET_GAP_MS, and after PET_HOUR_FULL cuddles in an hour they give
 // less joy and no coins or task progress. Bond and XP come at most every 1.5 s. (Timers live outside the save.)
 const PT=new Map();const ptOf=p=>{let t=PT.get(p.id);if(!t){t={c:-1e9,b:-1e9};PT.set(p.id,t);}return t;};
 function petIt(p){
+  furCoax(p,'pet'); // furni: cuddles bring a hiding pet out
   haptic(15);puffAt(p,'heart',1);blip(1046,.06);
   if(hab(p)==='floor'&&(p.state==='idle'||p.state==='walk')){p.state='idle';p.timer=1.4;p.goal=null;}
   const t=ptOf(p),now=performance.now();if(now-t.c<BAL.PET_GAP_MS)return;t.c=now;
@@ -1599,6 +1888,7 @@ const pimg={};function pIcon(p,z){const coat=p.kind==='chameleon'?chamCoat(p):p.
 const fmtH=m=>{m=Math.max(0,m);const h=Math.floor(m/60),mm=Math.floor(m%60);return h>0?`${h} sa ${mm} dk`:`${mm} dk`;};
 // What the pet needs right now + bond progress, so the panel tells the player what to do next.
 function petHint(p){
+  if(p.state==='hide')return 'Küsmüş! Onu sev ya da birlikte oyna.';
   if(p.sick)return 'Hasta görünüyor. İlaç ver.';
   if(p.state==='sleep')return 'Uyuyor. Uyanınca oynamak isteyecek.';
   const n=[[p.hunger,'Karnı acıktı. Besle\'ye bas.'],[p.clean,'Biraz kirlendi. Yıka\'ya bas.'],[p.happy,'Canı sıkılıyor. Oyna\'ya bas.'],[p.energy,'Uykusu geldi. Uyut\'a bas.']].sort((a,b)=>a[0]-b[0])[0];
@@ -1644,7 +1934,7 @@ panel.addEventListener('pointerdown',e=>{
   if(x==='reclaim'&&p.state==='lost'){comeHome(p,'reclaim');S.view='salon';say(`${p.name} evine geri döndü! Seni çok özlemiş.`,{urgent:true});jingle([523,659,784]);}
   if(x==='med'){if(S.meds<=0){say('İlacımız yok. Mağazadan ilaç alabilirsin.',{urgent:true});return;}if(pending(p,'med'))return;S.meds--;flixDo('med',p);}
   if(x==='cuddle'){wake(p);petIt(p);}
-  if(x==='treat'){S.treats--;wake(p);if(hab(p)==='floor'){p.state='treat';p.timer=1.8;}p.hunger=clamp(p.hunger+10);p.happy=clamp(p.happy+15*tm(p,'foodJoy'));puffAt(p,'heart',2);jingle([784,988]);addXP(2);bond(p,4);}
+  if(x==='treat'){S.treats--;furCoax(p,'treat');wake(p);if(hab(p)==='floor'){p.state='treat';p.timer=1.8;}p.hunger=clamp(p.hunger+10);p.happy=clamp(p.happy+15*tm(p,'foodJoy'));puffAt(p,'heart',2);jingle([784,988]);addXP(2);bond(p,4);}
   if(x==='move'){const to=b.dataset.to;if(!to||!roomOpen(to))return;wake(p);toRoom(p,to,()=>{p.state='idle';p.timer=2;});S.view=to;}
   if(x==='bond'){const bl=bondLv(p),nx=BOND_T[bl];
     say(tr(`${p.name} ile bağ: ${bl}/5`)+(bl>=6?' ('+tr('Can dostu')+')':'')+'. '+BOND_PERKS.slice(2,bl+1).map(tr).join(' · ')+(nx!=null?'. '+tr(`Sonraki bağ seviyesine ${Math.ceil(nx-p.bxp)} puan.`)+' '+tr(BOND_PERKS[bl+1])+'.':'.'),{urgent:true,raw:true});return;}
@@ -1737,8 +2027,9 @@ function renderShop(){
   [['garden','bahce',BAL.GARDEN_GEMS,IC.house],['attic','cati',BAL.ATTIC_GEMS,IC.starI]].forEach(([k,r,g,ic])=>{const own=k==='garden'?S.garden:S.attic;if(own||S.level<ROOMS[r].lv)return;
     h+=shopItem(ic,`${ROOMS[r].n}: hemen aç`,'Altın biriktirmeden, elmasla hemen açılır.',0,k+'_g',(S.gems||0)<g,gemLbl(k+'_g',g));});
   h+='<h3>Dekor</h3><p class="note" style="margin:0 0 4px">Odadaki her dekor, oradaki dostların mutluluğunu daha yavaş azaltır.</p>';
-  Object.entries(DECOR).filter(([k,d])=>d.p>0||S.decor.includes(k)).sort((x,y)=>x[1].lv-y[1].lv).forEach(([k,d])=>{const owned=S.decor.includes(k),lock=S.level<d.lv&&!owned,noRoom=!roomOpen(d.room);
+  Object.entries(DECOR).filter(([k,d])=>!d.fur&&(d.p>0||S.decor.includes(k))).sort((x,y)=>x[1].lv-y[1].lv).forEach(([k,d])=>{const owned=S.decor.includes(k),lock=S.level<d.lv&&!owned,noRoom=!roomOpen(d.room);
     h+=shopItem(decorImg(k),d.n,`${d.d} (${ROOMS[d.room].n})`,d.p,'d:'+k,owned||lock||noRoom||S.coins<d.p,owned?'Evde':lock?lockLbl(d.lv):noRoom?`<img src="${IC.lock}" alt=""> ${ROOMS[d.room].n}`:null);});
+  h+=furShop();
   h+='<h3>Duvar kâğıdı ve zemin</h3><p class="note" style="margin:0 0 4px">Bir kez alırsın, istediğin zaman ücretsiz değiştirirsin.</p>';
   Object.keys(WALLS).filter(roomOpen).forEach(r=>WALLS[r].forEach(w=>{const own=wallOwned(w),on=wallOf(r).id===w.id,lock=S.level<w.lv&&!own;
     h+=shopItem(wallImg(w),w.n,`${ROOMS[r].n}${w.g?' · '+tr('Özel'):''}`,w.p||0,'w:'+w.id,on||lock||(!own&&(w.g?(S.gems||0)<w.g:S.coins<w.p)),on?'Seçili':own?'Kullan':lock?lockLbl(w.lv):w.g?gemLbl('w:'+w.id,w.g):null);}));
@@ -1780,7 +2071,7 @@ document.getElementById('shopList').onclick=e=>{const b=e.target.closest('[data-
   else if(id==='garden'){S.coins-=ROOMS.bahce.p;S.garden=true;addXP(10);closeM('mShop');say('Bahçe artık senin! Yukarıdaki sekmeden bahçeye geçebilirsin. Dostlar kendi kendilerine de bahçeye çıkar.');}
   else if(id==='attic'){S.coins-=ROOMS.cati.p;S.attic=true;addXP(20);closeM('mShop');S.view='cati';
     say('Çatı katı hazır! Tozunu aldım, minderleri serdim. Burada dostlar daha hızlı dinlenir ve evde 2 dost daha yer var. Gece olunca yuvarlak pencereden kayan yıldızlar görünür: Oyunlar\'dan Yıldız Avı\'nı dene!');}
-  else if(id.startsWith('d:')){const k=id.slice(2),d=DECOR[k];S.coins-=d.p;S.decor.push(k);S.view=d.room;addXP(6);toast(`${d.n} yerleşti`);}
+  else if(id.startsWith('d:')){const k=id.slice(2),d=DECOR[k];S.coins-=d.p;S.decor.push(k);S.view=d.room;addXP(6);toast(`${d.n} yerleşti`);if(d.fur)furBought(k);}
   else{const t=TOYS[id];if(!t)return;if(!tutFreeToy(id)){if(S.coins<t.p)return;S.coins-=t.p;}
     if(t.hab){S.toys.push({id,room:'salon',x:0,y:0,slot:-1});toast(`${t.n} ${t.hab==='tank'?'akvaryuma':t.hab==='terra'?'teraryuma':'kafese'} kondu`);S.view='salon';}
     else{const room=S.view;const used=S.toys.filter(x=>x.room===room).map(x=>x.slot);let slot=SLOTS[room].findIndex((_,i)=>!used.includes(i));if(slot<0)slot=0;
@@ -2425,7 +2716,7 @@ function flushJobs(){(F.job?[F.job]:[]).concat(F.jobs).forEach(j=>{const p=S.pet
 function offlineBrain(p){
   if(!alive(p))return;
   if(p.state==='sleep'){if(wakeOk(p))p.state='idle';return;}
-  if(sleepy(p)){p.state='sleep';return;}
+  if(sleepy(p)){p.state='sleep';furSleepOff(p);return;}
   if(S.bowls[p.id]&&p.hunger<(hab(p)==='floor'?60:95)){p.hunger=clamp(p.hunger+50);p.happy=clamp(p.happy+5*tm(p,'foodJoy'));S.bowls[p.id]=false;return;}
   if(BAL.SITTER_EVERY>0&&!S.bowls[p.id]&&p.hunger<BAL.SITTER_HUNGER&&S.food>0&&S.gm-(p.sitAt==null?-1e9:p.sitAt)>=BAL.SITTER_EVERY){S.food--;S.bowls[p.id]=true;p.sitAt=S.gm;S.sitN=(S.sitN||0)+1;}
 }
@@ -2440,8 +2731,9 @@ function normalizePets(){
     const h=hab(p);
     if(h==='cage'){p.out=false;const [x,y]=perchPos(p);p.x=x;p.y=y;}
     else if(isBox(h)){const b=boxOf(p);p.x=clamp(p.x,b.x+8,b.x+b.w-6);p.y=h==='terra'?b.y+b.h-2:clamp(p.y,b.y+12,b.y+b.h-2);}
+    else if(p.state==='sleep'&&furKeep(p)){}
     else if(p.state==='sleep'){if(p.room==='bahce'||(p.room==='cati'&&!S.attic))p.room='salon';const bd=p.room==='cati'?BEDA:BED;p.x=bd.x+(Math.random()*12-6);p.y=bd.y;}
-    else{if(!roomOpen(p.room))p.room='salon';p.x=clamp(p.x,16,146);p.y=clamp(p.y,88,118);}
+    else{if(!roomOpen(p.room))p.room='salon';p.x=clamp(p.x,16,146);p.y=clamp(p.y,88,118);[p.x,p.y]=furFree(p.x,p.y,p.room);}
     p.neglect=Math.min(p.neglect,neglectLimit(p)*BAL.NEGLECT_HOLD);});}
 function fmtAway(m){m=Math.max(0,m);const d=Math.floor(m/1440);return d>0?`${d} gün ${Math.floor(m%1440/60)} sa`:fmtH(m);}
 // Time passes while the game is closed or in the background. The pets live on step by step (BAL.CATCHUP_STEP minutes) for up to
