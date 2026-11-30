@@ -1168,7 +1168,7 @@ function furArrive(p,g){const s=hasF(g.fur)&&FURN[g.fur].spots[g.sp];
   if(a==='mood'){moodBegin(p);return;}
   if(a==='hide'){p.state='hide';p.timer=BAL.SULK_MAX_S*(.7+Math.random()*.3);p._coax=0;p._hb=1;
     if(vis)blip(196,.15,'triangle',.05);
-    if(!S.furHid&&vis){S.furHid=1;say(`${p.name} sana küstü ve saklandı! Onu iki kez sev ya da birlikte oyna, hemen barışırsınız.`,{urgent:true});}return;}
+    if(!S.furHid&&vis){S.furHid=1;say(`${p.name} ilgi görmeyince mutsuz oldu ve saklandı! Onu iki kez sev ya da birlikte oyna, hemen barışırsınız.`,{urgent:true});}return;}
   p.state='fur';p.fact=a;p._laugh=0;p.timer={sit:6+Math.random()*3,tv:10+Math.random()*4,climb:7+Math.random()*3,scratch:2.6,splash:4.5}[a]||5;
   if(a==='climb'&&vis)[523,659,784].forEach((n,i)=>setTimeout(()=>blip(n,.04),i*70));
   if(a==='splash'&&vis)blip(300,.12,'sine',.05);
@@ -1246,7 +1246,7 @@ function furFlix(dt,want){
   return false;}
 // ---- status line and panel hint
 function furStatus(p){
-  if(p.state==='hide')return p.fur==='tent'?'trip atıyor: çadıra saklandı':'trip atıyor: koltuğun arkasına saklandı';
+  if(p.state==='hide')return p.fur==='tent'?'mutsuz, çadıra saklandı':'mutsuz, koltuğun arkasına saklandı';
   if(p.state==='mood')return moodStatus(p);
   if(p.state==='fur'&&p.fact==='hug')return 'barıştı, çok mutlu';
   if(!onFur(p))return null;const k=p.fur,sl=p.state==='sleep',a=p.fact;
@@ -1305,7 +1305,7 @@ function moodBegin(p){p.state='mood';p.timer={h:25,d:20,b:BAL.SULK_MAX_S}[p.mc]*
   if(p._toy){const o=S.toys.find(t=>t.id===p._toy&&t.room===p.room);if(o)p.x=o.x;}
   if(p.mb==='bowl'&&hab(p)==='floor')p.dir=-1;
   const vis=p.room===S.view;if(vis&&p.mc==='b')blip(196,.15,'triangle',.05);
-  if(p.mc==='b'&&!S.furHid&&vis){S.furHid=1;say(`${p.name} trip atıyor! Onu iki kez sev ya da birlikte oyna, hemen barışırsınız.`,{urgent:true});}}
+  if(p.mc==='b'&&!S.furHid&&vis){S.furHid=1;say(`${p.name} ilgi görmeyince mutsuz oldu! Onu iki kez sev ya da birlikte oyna, hemen barışırsınız.`,{urgent:true});}}
 function moodEnd(p){p.state='idle';p.timer=.3+Math.random();p.fur=null;p.fsp=null;p._toy=null;p.moodCD=S.gm+20;if(p.mc==='b'){p.sulkCD=S.gm+BAL.SULK_CD_SELF;bubble(p,'broken',1.5);}p.mc=null;}
 function moodUpdate(p,dt,vis){p.timer-=dt;p._hb-=dt;p._mt+=dt;
   if(p._hb<=0){p._hb=3+Math.random()*2;bubble(p,p.mc==='h'?'bowl':p.mc==='d'?'drop':p.mb==='sigh'?'broken':'anger',1.6);
@@ -1329,10 +1329,10 @@ function moodDraw(p,s,x,y,w,hh,k){if(p.state!=='mood')return false;
 function moodStatus(p){const b=p.mb,h=hab(p);
   if(p.mc==='h')return h==='floor'?'mamasının başında bekliyor':h==='tank'?'yüzeyde mama bekliyor':'mama bekliyor';
   if(p.mc==='d')return b==='scratch'?'kaşınıp duruyor':b==='hide'?'dipte durgun bekliyor':b==='curl'?'kabuğuna çekildi':h==='cage'?'tüylerini didikleyip duruyor':'telaşla yalanıp duruyor';
-  return 'trip atıyor: '+({high:'en tepeye çıktı',back:'sırtını döndü',thump:'ayağını yere vurdu',sigh:'yatağında iç çekiyor',
+  return 'mutsuz, '+({high:'en tepeye çıktı',back:'sırtını döndü',thump:'ayağını yere vurdu',sigh:'yatağında iç çekiyor',
     curl:p.kind==='turtle'?'kabuğuna çekildi':'top gibi kıvrıldı',hide:h==='tank'?'bitkilerin arasına saklandı':h==='terra'?'taşın altına saklandı':'yuvasına saklandı'}[b]||'sırtını döndü');}
 function moodHint(p){if(p.mc==='h')return 'Karnı acıktı. Besle\'ye bas.';if(p.mc==='d')return 'Biraz kirlendi. Yıka\'ya bas.';
-  return hab(p)==='tank'?'Küsmüş! Ödül ver ya da birlikte oyna.':'Küsmüş! Onu sev ya da birlikte oyna.';}
+  return hab(p)==='tank'?'İlgi bekliyor! Ödül ver ya da birlikte oyna.':'İlgi bekliyor! Onu sev ya da birlikte oyna.';}
 // ---- drawing (in depth order with the pets; see render)
 const QQ=(c,x,y)=>(a,b,w,h,col)=>{c.fillStyle=col;c.fillRect(x+a,y+b,w,h);};
 const INK='#1a1c2c';

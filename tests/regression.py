@@ -619,7 +619,7 @@ def t_furni(b):
     ok(s1['s'] == 'hide', 'furni: cat is hiding (state %s)' % s1['s'])
     tick = g.ev("()=>document.getElementById('txt').textContent"); ptxt = g.ev("()=>document.getElementById('panel').textContent")
     ok('koltuğun arkasına saklandı' in tick, 'furni: status line says it hid behind the sofa: %r' % tick[:80])
-    ok('Küsmüş! Onu sev ya da birlikte oyna.' in ptxt, 'furni: panel hint tells what to do')
+    ok('İlgi bekliyor! Onu sev ya da birlikte oyna.' in ptxt, 'furni: panel hint tells what to do')
     g.ev("()=>{__paty.S.sel=__paty.S.pets[1].id;}")
     for _ in range(4):
         g.canvas_tap('room', 46, 84); g.w(400)
@@ -673,7 +673,7 @@ def t_furni(b):
     tick = g.ev("()=>document.getElementById('txt').textContent")
     ok(dm[:3] == ['mood', 'h', 'bowl'] and dm[4] >= 110, 'mood: hungry dog waits at its bowl %s' % dm)
     ok(g.ev("()=>__paty.tr('mamasının başında bekliyor')") == 'mamasının başında bekliyor', 'mood: bowl status text')
-    ok('Diken trip atıyor: top gibi kıvrıldı' in tick and 'Tosbik trip atıyor: kabuğuna çekildi' in tick and 'Nemo trip atıyor: bitkilerin arasına saklandı' in tick, 'mood: hedgehog curls, turtle withdraws, fish hides: %r' % tick)
+    ok('Diken mutsuz, top gibi kıvrıldı' in tick and 'Tosbik mutsuz, kabuğuna çekildi' in tick and 'Nemo mutsuz, bitkilerin arasına saklandı' in tick, 'mood: hedgehog curls, turtle withdraws, fish hides: %r' % tick)
     g.ev("()=>{__paty.S.sel=__paty.S.pets[0].id;__paty.refresh();}"); g.page.click('#aFeed'); g.w(4500)
     ok(g.S('S.pets[0].state') != 'mood', 'mood: feeding ends the hungry mood (%s)' % g.S('S.pets[0].state'))
     g.ev("()=>{const P=__paty,f=P.S.pets[1];if(f.state!=='mood'){f.sulkCD=0;f.happy=20;P.moodStart(f,'b','hide');}P.S.sel=f.id;P.refresh();}")
@@ -693,7 +693,7 @@ def t_furni(b):
     # translations
     for lang in ('en', 'ar', 'fr', 'de', 'es'):
         g = Game(b, save([pet('cat', 'Boncuk')], hour=12, veteran=True, level=30, coins=5000, decor=['sofa'], furHid=1), lang=lang); g.start(500)
-        g.ev("()=>{const P=__paty;['koltukta uyuyor','televizyon izliyor','trip atıyor: koltuğun arkasına saklandı','trip atıyor: sırtını döndü','mamasının başında bekliyor','Küsmüş! Onu sev ya da birlikte oyna.','Boncuk ile barıştınız!','Boncuk biraz yumuşadı. Bir kez daha sev!','Televizyon açıldı'].forEach(s=>P.tr(s));}")
+        g.ev("()=>{const P=__paty;['koltukta uyuyor','televizyon izliyor','mutsuz, koltuğun arkasına saklandı','mutsuz, sırtını döndü','mamasının başında bekliyor','İlgi bekliyor! Onu sev ya da birlikte oyna.','Boncuk ile barıştınız!','Boncuk biraz yumuşadı. Bir kez daha sev!','Televizyon açıldı'].forEach(s=>P.tr(s));}")
         g.page.click('#bShop'); g.w(500)
         m = g.ev("()=>[...__paty.MISS]")
         ok(not m, 'furni: no missing translations (%s) %s' % (lang, m[:5]))
