@@ -34,18 +34,20 @@ class ApiError(Exception):
 
 def call(method, path, body=None, raw=None, headers=None, url=None):
     data = raw if raw is not None else (json.dumps(body).encode() if body is not None else None)
-    h = {'Authorization': 'Bearer ' + token()} if not url else {}
-    if body is not None: h['Content-Type'] = 'application/json'
-    h.update(headers or {})
-    req = urllib.request.Request(url or API + path, data=data, method=method, headers=h)
     for attempt in range(4):
+        h = {'Authorization': 'Bearer ' + token()} if not url else {}   # fresh header each try (token may have been renewed)
+        if body is not None: h['Content-Type'] = 'application/json'
+        h.update(headers or {})
+        req = urllib.request.Request(url or API + path, data=data, method=method, headers=h)
         try:
             with urllib.request.urlopen(req, timeout=90) as r:
                 txt = r.read()
                 return json.loads(txt) if txt and r.headers.get('Content-Type', '').startswith('application/json') else {}
         except urllib.error.HTTPError as e:
             txt = e.read().decode(errors='replace')
-            if e.code in (429, 500, 502, 503) and attempt < 3: time.sleep(3 * (attempt + 1)); continue
+            if e.code in (429, 500, 502, 503, 504) and attempt < 3: time.sleep(3 * (attempt + 1)); continue
+            # Apple sometimes answers a valid token with 401 right after creating a resource: new token, try again
+            if e.code == 401 and not url and attempt < 2: _tok[1] = 0; time.sleep(5); continue
             try: det = '; '.join('%s: %s' % (x.get('title'), x.get('detail')) for x in json.loads(txt)['errors'])
             except Exception: det = txt[:400]
             raise ApiError('%s %s -> HTTP %s %s' % (method, path or url, e.code, det))
@@ -339,8 +341,19 @@ def iaps(app):
                 r = post('/v1/inAppPurchaseAppStoreReviewScreenshots', {'data': {'type': 'inAppPurchaseAppStoreReviewScreenshots', 'attributes': {'fileName': f.name, 'fileSize': f.stat().st_size},
                                                                                  'relationships': {'inAppPurchaseV2': {'data': {'type': 'inAppPurchases', 'id': iid}}}}})['data']
                 upload_asset(r, f)
-            st = get('/v2/inAppPurchases/%s' % iid)['data']['attributes'].get('state')
-            note('IAP', '%s hazır (durum: %s)' % (pid, st))
+            # a new product stays MISSING_METADATA for a short while after its last piece (review screenshot) is processed
+            for _ in range(8):
+                st = get('/v2/inAppPurchases/%s' % iid)['data']['attributes'].get('state')
+                if st != 'MISSING_METADATA': break
+                time.sleep(5)
+            if st == 'MISSING_METADATA':
+                miss = [loc for loc in M['localizations'] if loc in p and loc not in {l['attributes']['locale'] for l in get('/v2/inAppPurchases/%s/inAppPurchaseLocalizations' % iid)['data']}]
+                warn('IAP', '%s durum MISSING_METADATA (eksik dil: %s). Bir kaç dakika sonra only=iaps ile tekrar çalıştır.' % (pid, ', '.join(miss) or 'yok'))
+            else:
+                nl = len(get('/v2/inAppPurchases/%s/inAppPurchaseLocalizations' % iid)['data'])
+                try: nt = len(get('/v1/inAppPurchaseAvailabilities/%s/availableTerritories?limit=200' % get('/v2/inAppPurchases/%s/inAppPurchaseAvailability' % iid)['data']['id'])['data'])
+                except (ApiError, KeyError, TypeError): nt = '?'
+                note('IAP', '%s hazır (durum: %s, %s dil, %s ülke)' % (pid, st, nl, nt))
         except ApiError as e: warn('IAP %s' % pid, e)
 
 
