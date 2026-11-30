@@ -699,10 +699,10 @@ def t_coins(b):
         g.page.click('#bShop'); g.w(300)
         d = g.ev("()=>document.querySelector('#shopList [data-buy=\"gift\"]').closest('.item').querySelector('small').textContent")
         nm = d.split('sıradaki çıkartmayı versin: ')[1].split('. Bugün')[0]
+        a0 = g.ev("()=>Object.keys(__paty.S.album)")
         g.page.click('#shopList [data-buy="gift"]'); g.w(300)
-        got = g.ev("()=>document.getElementById('txt').textContent")
-        ok(nm in got, 'neighbour gift: got the announced sticker "%s"' % nm)
-        if not g.ev(shop_open): pass
+        new = [k for k in g.ev("()=>Object.keys(__paty.S.album)") if k not in a0]
+        ok(len(new) == 1 and new[0].split(':', 1)[1] == nm, 'neighbour gift: got the announced sticker "%s" %s' % (nm, new))
     g.close('coins-gift')
     # 6. scan: no coin/gem spending may lead to Math.random (directly or through a called function); only cosmetic helpers allowed
     import re
