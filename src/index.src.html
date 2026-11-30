@@ -67,7 +67,7 @@ img,canvas{image-rendering:pixelated}
 .phead{display:flex;align-items:center;gap:8px;margin-bottom:4px}
 .phead>img{width:46px;height:auto}
 .pname{font-weight:700;font-size:19px;line-height:1}
-.ptrait{font-size:12px;color:var(--cyan);margin-top:2px;line-height:1.2;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.ptrait{font-size:12px;color:var(--cyan);margin-top:2px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis} /* always 1 line, so the 4 need bars stay in view */
 .hearts{display:flex;gap:2px;margin-top:3px}
 .hearts img{width:11px;height:10px}
 .chips{margin-left:auto;display:grid;grid-auto-flow:column;grid-template-rows:repeat(2,30px);grid-auto-columns:30px;gap:4px;flex:none;max-width:50%;overflow-x:auto;padding:3px 3px 0 0}
@@ -167,7 +167,7 @@ button.c2{background:#f29bb2}button.c3{background:var(--cyan)}button.c4{backgrou
 .dev button{flex-direction:row;font-size:12px;padding:5px 8px;box-shadow:0 3px 0 var(--ink)}
 .dev button.on{background:var(--lime)}
 
-.title{position:fixed;inset:0;padding:calc(10px + var(--sat)) 10px calc(10px + var(--sab));background:rgba(26,28,44,.78);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;z-index:5}
+.title{position:fixed;inset:0;padding:calc(10px + var(--sat)) 10px calc(10px + var(--sab));background:rgba(26,28,44,.96);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;z-index:5}
 .title h1{font-size:56px;color:var(--yellow);text-shadow:3px 3px 0 var(--red),6px 6px 0 var(--ink);letter-spacing:2px;line-height:1}
 .title p{font-size:13px;color:var(--cyan)}
 .title img{width:72px;animation:hop .6s ease-in-out infinite alternate}
@@ -176,6 +176,7 @@ button.c2{background:#f29bb2}button.c3{background:var(--cyan)}button.c4{backgrou
 .hidden{display:none!important}
 .sgrid{grid-template-columns:repeat(3,1fr);gap:8px}
 .pc.sp{padding:6px 4px}.pc.sp>img{width:70%;height:54px;object-fit:contain}
+button.tlock{opacity:.5;filter:grayscale(.6)}
 .pc.sp b{font-size:14px}.pc.locked{opacity:.45;filter:grayscale(.7);cursor:not-allowed}
 .pc.ex{background:linear-gradient(160deg,#fff2b0,#ffcd75);border-color:#8b6a1c}
 .exh{color:#b5841f!important}
@@ -217,7 +218,7 @@ button:focus{outline:none}
   .actions button{padding:4px 3px;gap:1px;font-size:13px}.actions button img{width:18px;height:18px}
   .row button{padding:4px 3px;gap:1px;font-size:11px}.row button img{width:15px;height:15px}
   .lvl b,.chip{font-size:13px}.talk .txt{font-size:14px}.pname{font-size:17px}
-  .ptrait{-webkit-line-clamp:1}.phead{margin-bottom:2px}.phead>img{width:38px}.stats{gap:2px 10px}.hearts{margin-top:1px}.panel{padding:5px 8px}.pextra{margin-top:4px}
+  .phead{margin-bottom:2px}.phead>img{width:38px}.stats{gap:2px 10px}.hearts{margin-top:1px}.panel{padding:5px 8px}.pextra{margin-top:4px}
   .chips{grid-template-rows:repeat(2,26px);grid-auto-columns:26px}.chips.one{grid-template-rows:26px}.pchip{width:26px;height:26px}.pchip img{width:20px}
 }
 .langs{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;max-width:300px}.langs button{flex-direction:row;font-size:11px;padding:2px 7px;box-shadow:0 2px 0 var(--ink)}
@@ -314,7 +315,6 @@ html.big .lostbox,html.big .empty{font-size:16px}html.big .toast{font-size:15px}
   .chips{grid-template-rows:repeat(2,28px);grid-auto-columns:28px}.chips.one{grid-template-rows:34px;grid-auto-columns:34px}
   .pchip img{width:20px}.chips.one .pchip img{width:24px}
   .tab{min-height:30px}
-  .ptrait{-webkit-line-clamp:2}
   html.big .talk .txt{font-size:16px}
 }
 @media (prefers-reduced-motion:reduce){
@@ -341,7 +341,7 @@ html.big .lostbox,html.big .empty{font-size:16px}html.big .toast{font-size:15px}
       <div class="title" id="title">
         <img id="titleImg" alt="">
         <h1 data-noi18n>PATY</h1>
-        <p>Bir dost sahiplen. Ona iyi bak. Onu kaybetme.</p>
+        <p>Bir dost sahiplen. Ona iyi bak.</p>
         <button id="bStart">Başla</button>
         <div class="langs" id="titleLangs" data-noi18n></div>
       </div>

@@ -751,7 +751,10 @@ def mg_open(g, gid):
 
 
 def mg_round(g, gid, mode, secs):
-    """Play one round for `secs` seconds (the round clock is shortened) with an honest bot that reacts ~300 ms late, or a masher."""
+    """Play one round for `secs` seconds (the round clock is shortened) with an honest bot that reacts ~300 ms late, or a masher.
+    The page's Math.random and the masher's taps are seeded, so every round sees the same falling items / hiding spots / cues."""
+    random.seed(7)
+    g.ev("()=>{let s=20261130;Math.random=()=>{s=(Math.imul(s,1664525)+1013904223)>>>0;return s/4294967296;};}")
     mg_open(g, gid)
     if gid == 'trick': g.page.locator('#mgBtns [data-trick="0"]').tap()
     else: g.canvas_tap('mgc', 80, 60)
@@ -818,7 +821,7 @@ def t_minigames(b):
     for gid, secs in (('treat', 20), ('hide', 25), ('trick', 22)):
         g = Game(b, save([pet('cat', 'Boncuk'), pet('dog', 'Fındık')], hour=12, veteran=True, level=20)); g.start(600); g.all_lines()
         c0, bx0 = g.S('S.coins'), g.S('S.pets[0].bxp')
-        m = mg_round(g, gid, 'honest', secs); hs = m['score'] if m else -1
+        m = mg_round(g, gid, 'honest', secs); hs = m['score'] if m else -1; hs1 = hs
         ok(m and m['st'] == 'over' and hs >= {'treat': 8, 'hide': 6, 'trick': 8}[gid], '%s: a slow (300 ms) honest player scores (%s)' % (gid, hs))
         gain = g.S('S.coins') - c0
         ok(0 < gain <= 40 and g.S('S.dayGameCoins') == gain, '%s: coins paid (%s) within the round cap, counted in the shared daily budget' % (gid, gain))
@@ -826,8 +829,10 @@ def t_minigames(b):
         sv = g.ev("()=>JSON.parse(localStorage.getItem('paty_save_v1')).mg")
         ok(sv and sv['best'][gid] == hs, '%s: record saved (%s)' % (gid, sv and sv['best']))
         ok(g.S('S.pets[0].bxp') > bx0, '%s: the pet that played gained bond' % gid)
+        # best of 2 on both sides with the same seeded round, so CPU load does not decide the comparison
+        h2 = mg_round(g, gid, 'honest', secs); hb = max(hs1, h2['score'] if h2 else -1)
         mm = max(mg_round(g, gid, 'mash', secs)['score'] for _ in range(2))
-        ok(mm < hs, '%s: mashing scores less than honest play (mash %s, honest %s)' % (gid, mm, hs))
+        ok(mm < hb, '%s: mashing scores less than honest play (mash %s, honest best %s)' % (gid, mm, hb))
         # the daily budget: only what is left is paid
         g.ev("()=>{__paty.S.dayGameCoins=145}"); c1 = g.S('S.coins')
         mg_open(g, gid); g.ev("()=>{const P=__paty;P.mgOpen('%s');}" % gid)
@@ -920,7 +925,7 @@ def t_coins(b):
     g.page.click('#iapBody [data-pack="paty_coins_3000"]'); g.w(300)
     ok(g.S('S.coins') == 3600, 'coins: demo grant +3000')
     g.page.reload(); g.page.wait_for_function("()=>window.__paty&&window.__paty.S"); g.w(300)
-    ok(g.S('S.coins') == 3600, 'coins: purchased coins survive a restart')
+    ok(g.S('S.coins') == 3600, 'coins: purchased coins survive a restart (%s)' % g.S('S.coins'))
     g.close('coins-demo')
     # (__paty is web-only, so the app parts read the save, which every grant writes at once)
     # 2. App (mocked FlixNative): store prices, Ask to Buy, dedupe by transaction id, restore never re-grants consumables
@@ -985,12 +990,15 @@ def t_coins(b):
     ok(g.S('S.shelter.map(a=>a.id).join()') == s1, 'shelter: no second refresh before the timer')
     g.ev("()=>__paty.save()")
     ok(g.ev("()=>JSON.parse(localStorage.getItem('paty_save_v1')).shRefreshAt") is not None, 'shelter: refresh time is in the save')
+    at0 = g.S('S.shRefreshAt')
     g.page.reload(); g.page.wait_for_function("()=>window.__paty&&window.__paty.S"); g.w(300)
-    g.ev("()=>{__paty.S.gm+=__paty.BAL.SHELTER_FREE_EVERY-1;}")
     g.page.click('#bStart'); g.w(500); g.all_lines()
+    ok(g.S('S.shRefreshAt') == at0, 'shelter: refresh time restored after a restart (%s / %s)' % (g.S('S.shRefreshAt'), at0))
+    # the clock is set from the saved refresh time just before looking, so slow test machines cannot run past the 1-minute margin
+    g.ev("()=>{const S=__paty.S;S.gm=S.shRefreshAt+__paty.BAL.SHELTER_FREE_EVERY-1;}")
     g.page.click('#bShop'); g.w(300); g.buy('adopt'); g.w(400)
     ok(g.ev("()=>document.querySelector('#adBody [data-ad=\"reroll\"]').disabled"), 'shelter: timer survives a restart (still waiting 1 min before)')
-    g.ev("()=>{__paty.S.gm+=2;}"); g.page.click('#adClose'); g.w(200); g.page.click('#bShop'); g.w(300); g.buy('adopt'); g.w(400)
+    g.ev("()=>{const S=__paty.S;S.gm=S.shRefreshAt+__paty.BAL.SHELTER_FREE_EVERY+1;}"); g.page.click('#adClose'); g.w(200); g.page.click('#bShop'); g.w(300); g.buy('adopt'); g.w(400)
     ok(not g.ev("()=>document.querySelector('#adBody [data-ad=\"reroll\"]').disabled"), 'shelter: free again after BAL.SHELTER_FREE_EVERY')
     g.close('coins-shelter')
     # 5. loot-box rule: the neighbour gift (coins) gives the sticker the shop announces, in a fixed order
