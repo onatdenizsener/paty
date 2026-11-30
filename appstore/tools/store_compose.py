@@ -5,12 +5,12 @@ from playwright.sync_api import sync_playwright
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 RAW = pathlib.Path('/tmp/paty_shots_raw'); OUT = ROOT / 'appstore' / 'screenshots'
 CAP = {
- 'tr': ['Dostlarına bak, Flix hep yanında!', 'Barınakta nadir dostlar seni bekliyor', 'Çatı katını süsle, evini büyüt', 'Albümü doldur, başarıları topla', "Yıldız Avı'nda kayan yıldızları yakala", 'Kirpi, fennek, kızıl panda ve dahası'],
- 'en': ['Care for your pets with Flix!', 'Rare pets wait at the shelter', 'Decorate the attic, grow your home', 'Fill your album, win trophies', 'Catch falling stars in Star Catch', 'Hedgehogs, fennecs, red pandas & more'],
- 'ar': ['اعتنِ بأصدقائك مع فليكس!', 'حيوانات نادرة تنتظرك في الملجأ', 'زيّن العلّية ووسّع بيتك', 'أكمل الألبوم واجمع الإنجازات', 'التقط النجوم في لعبة صيد النجوم', 'قنفذ وفنك وباندا حمراء والمزيد'],
- 'fr': ['Prends soin de tes amis avec Flix !', "Des animaux rares t'attendent au refuge", 'Décore le grenier, agrandis ta maison', "Remplis l'album, gagne des succès", 'Attrape les étoiles filantes !', 'Hérissons, fennecs, pandas roux et plus'],
- 'de': ['Pflege deine Tiere mit Flix!', 'Seltene Tiere warten im Tierheim', 'Schmück den Dachboden, bau dein Zuhause aus', 'Füll dein Album, sammle Erfolge', 'Fang Sternschnuppen beim Sternenfang', 'Igel, Fenneks, Rote Pandas und mehr'],
- 'es': ['¡Cuida a tus mascotas con Flix!', 'Mascotas raras te esperan en el refugio', 'Decora el ático y amplía tu casa', 'Completa el álbum y gana logros', '¡Atrapa estrellas fugaces!', 'Erizos, fenecs, pandas rojos y más'],
+ 'tr': ['Dostlarına bak, Flix hep yanında!', 'Barınakta nadir dostlar seni bekliyor', 'Koltukta kestirir, birlikte TV izler', 'Dostunla oyna: Mama Yağmuru ve dahası', "Yıldız Avı'nda kayan yıldızları yakala", 'Kirpi, fennek, kızıl panda ve dahası'],
+ 'en': ['Care for your pets with Flix!', 'Rare pets wait at the shelter', 'Pets nap on the sofa and watch TV', 'Play with your pet: Treat Rain & more', 'Catch falling stars in Star Catch', 'Hedgehogs, fennecs, red pandas & more'],
+ 'ar': ['اعتنِ بأصدقائك مع فليكس!', 'حيوانات نادرة تنتظرك في الملجأ', 'يغفون على الأريكة ويشاهدون التلفاز', 'العب مع صديقك: مطر الطعام والمزيد', 'التقط النجوم في لعبة صيد النجوم', 'قنفذ وفنك وباندا حمراء والمزيد'],
+ 'fr': ['Prends soin de tes amis avec Flix !', "Des animaux rares t'attendent au refuge", 'Sieste sur le canapé, soirée télé', 'Joue avec ton ami : Pluie de croquettes', 'Attrape les étoiles filantes !', 'Hérissons, fennecs, pandas roux et plus'],
+ 'de': ['Pflege deine Tiere mit Flix!', 'Seltene Tiere warten im Tierheim', 'Nickerchen auf dem Sofa, Fernsehabend', 'Spiel mit deinem Tier: Leckerli-Regen', 'Fang Sternschnuppen beim Sternenfang', 'Igel, Fenneks, Rote Pandas und mehr'],
+ 'es': ['¡Cuida a tus mascotas con Flix!', 'Mascotas raras te esperan en el refugio', 'Siestas en el sofá y tardes de tele', 'Juega con tu mascota: Lluvia de premios', '¡Atrapa estrellas fugaces!', 'Erizos, fenecs, pandas rojos y más'],
 }
 html_game = (ROOT / 'index.html').read_text(encoding='utf-8')
 faces = ''.join(re.findall(r"@font-face\{font-family:'Pixelify Sans'[^}]*\}", html_game))

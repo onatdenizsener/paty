@@ -72,8 +72,10 @@ def shoot(lang, scenes):
         pg.on('pageerror', lambda e: errs.append(str(e)))
         pg.goto(URL); pg.wait_for_timeout(300)
         save = pg.evaluate(BUILD, [NAMES[lang]])
-        pg.evaluate("s=>{localStorage.setItem('paty_save_v1',s);localStorage.removeItem('paty_save_v1_bak');}", save)
-        pg.reload(); pg.wait_for_timeout(500)
+        for _ in range(4):   # the page may save its own (empty) state while unloading: retry until the crafted save is loaded
+            pg.evaluate("s=>{localStorage.setItem('paty_save_v1',s);localStorage.removeItem('paty_save_v1_bak');}", save)
+            pg.reload(); pg.wait_for_timeout(500)
+            if pg.evaluate("()=>__paty.S&&__paty.S.pets&&__paty.S.pets.length")==11: break
         pg.click('#bStart'); pg.wait_for_timeout(1500)
         # quiet the talk box: advance any queued Flix messages
         for _ in range(8):
@@ -124,15 +126,33 @@ def scene2(pg, lang):
     pg.click('[data-buy="adopt"]'); pg.wait_for_timeout(700)
 
 def scene3(pg, lang):
+    # interactive furniture: sofa + TV in the living room, pets watching TV on the sofa and the rug
     close_all(pg)
-    pg.evaluate("()=>{const S=__paty.S;if(window._allPets)S.pets=window._allPets;S.view='cati';S.sel=S.pets.find(p=>p.room==='cati').id;__paty.refresh();}")
-    pg.wait_for_timeout(2500)
-    flix_says(pg, 'Odadaki her dekor, oradaki dostların mutluluğunu daha yavaş azaltır.')
+    pg.evaluate(r"""()=>{const P=__paty,S=P.S;if(window._allPets)S.pets=window._allPets;
+      if(!S.decor.includes('tv'))S.decor.push('tv');if(!S.decor.includes('sofa'))S.decor.push('sofa');P.furFixToys();
+      S.view='salon';S._tvT=600;P.refresh();
+      const fl=S.pets.filter(p=>['cat','dog'].includes(p.kind));fl.forEach(p=>{p.room='salon';});
+      fl.forEach(p=>{p.state='idle';p.goal=null;p.fur=null;p.fsp=null;p.happy=95;p.energy=90;p.hunger=85;});
+      fl.forEach(p=>P.furGo(p,'tv',true));S.sel=fl[0].id;P.refresh();}""")
+    pg.wait_for_timeout(5500)
+    pg.evaluate("()=>{const F=__paty.F;F._tvRoll=false;F.state='off';F.x=-30;}")
+    flix_says(pg, 'Dostlar başına toplanıp çizgi film izler. Açmak için dokun.')
 
 def scene4(pg, lang):
+    # pet mini-game: Mama Yağmuru (Treat Rain) mid-round
     close_all(pg)
-    pg.click('#bTasks'); pg.wait_for_timeout(300)
-    pg.click('[data-tab="album"]'); pg.wait_for_timeout(500)
+    pg.evaluate("()=>{const S=__paty.S;S.view='salon';S.sel=S.pets[1].id;S.pets[1].energy=90;__paty.refresh();__paty.mgOpen('treat');}")
+    pg.wait_for_timeout(400)
+    box = pg.locator('#mgc').bounding_box()
+    cx, cy = box['x'] + box['width']/2, box['y'] + box['height']*0.85
+    pg.mouse.click(cx, cy); pg.wait_for_timeout(300)
+    import math
+    pg.mouse.move(cx, cy); pg.mouse.down()
+    for i in range(110):
+        m = pg.evaluate("()=>{const m=__paty.MG;if(!m||!m.items)return null;const g=m.items.filter(o=>o.k!==m.bad&&o.y<110).sort((a,b)=>b.y-a.y)[0];return g?g.x:null}")
+        x = box['x'] + box['width']*(0.5+0.3*math.sin(i/7)) if m is None else box['x'] + box['width']*m/160
+        pg.mouse.move(x, cy, steps=3); pg.wait_for_timeout(60)
+    pg.mouse.up()
 
 def scene5(pg, lang):
     close_all(pg)

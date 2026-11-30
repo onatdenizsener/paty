@@ -1,183 +1,183 @@
 {
  "appstore/screenshots/ar_1.png": {
   "name": "ar_1.png",
-  "size": 228275,
-  "md5": "4848a28d309dd0285e74ce25d2dff7f0"
+  "size": 237996,
+  "md5": "6d2fc06fec7137f084ca0600a5f40d25"
  },
  "appstore/screenshots/ar_2.png": {
   "name": "ar_2.png",
-  "size": 386043,
-  "md5": "e7e3ab1e694b637cd5d19e01c5a87962"
+  "size": 411579,
+  "md5": "c46c1b5fa8760e264646b921512c3d55"
  },
  "appstore/screenshots/ar_3.png": {
   "name": "ar_3.png",
-  "size": 223590,
-  "md5": "2f101475802f600b8e1ce7b3f7e1c91c"
+  "size": 259198,
+  "md5": "7640aa7f348b644e8cf0f051bc90fde6"
  },
  "appstore/screenshots/ar_4.png": {
   "name": "ar_4.png",
-  "size": 260146,
-  "md5": "7e77bf96644ef529a439dc3a0221edf1"
+  "size": 186395,
+  "md5": "f896b1dd42cc492f487279ba746c228c"
  },
  "appstore/screenshots/ar_5.png": {
   "name": "ar_5.png",
-  "size": 177125,
-  "md5": "bd6f43d045d211f27a0c0e93900c10be"
+  "size": 179945,
+  "md5": "d9157ac2d971e7f02aa4ac2404c3e0e9"
  },
  "appstore/screenshots/ar_6.png": {
   "name": "ar_6.png",
-  "size": 234842,
-  "md5": "a72e268b739376c4ca6fd7bf1d03f74c"
+  "size": 235024,
+  "md5": "d7ca2323daece31f1c31372e2ee90925"
  },
  "appstore/screenshots/de_1.png": {
   "name": "de_1.png",
-  "size": 148533,
-  "md5": "7a6e91afd5fa3fd2e452f7de5746be55"
+  "size": 155349,
+  "md5": "c9efe0a28264fa94ae08e8dfe8006f32"
  },
  "appstore/screenshots/de_2.png": {
   "name": "de_2.png",
-  "size": 254774,
-  "md5": "d6fab5e36464ab9374fdc00c0abe831c"
+  "size": 255564,
+  "md5": "07d63c5f27c9be75641906a7ff02769b"
  },
  "appstore/screenshots/de_3.png": {
   "name": "de_3.png",
-  "size": 141711,
-  "md5": "8ac4764ba76e54bcd563db739bb497f7"
+  "size": 163031,
+  "md5": "f829b1f36eec4674e48cf2a46fc01602"
  },
  "appstore/screenshots/de_4.png": {
   "name": "de_4.png",
-  "size": 144219,
-  "md5": "27743fbe84cbb70885f08634c2cd726d"
+  "size": 110360,
+  "md5": "b9c2ee7c79cd65d7bb7ea9800f11e90d"
  },
  "appstore/screenshots/de_5.png": {
   "name": "de_5.png",
-  "size": 98121,
-  "md5": "12c754ac286b7ddc1ac125b14ad09a9f"
+  "size": 107358,
+  "md5": "c9f757baf7678012a8c2d8a738a03ea9"
  },
  "appstore/screenshots/de_6.png": {
   "name": "de_6.png",
-  "size": 140471,
-  "md5": "88d355237f57816c091fc5a6db1dbc6a"
+  "size": 145387,
+  "md5": "eed0e55a7db137d0b369181c5a327189"
  },
  "appstore/screenshots/en_1.png": {
   "name": "en_1.png",
-  "size": 144080,
-  "md5": "f75e418baf88fcd15954394b7b4f740a"
+  "size": 148169,
+  "md5": "82b01e3500f121ca79ed77bacede59df"
  },
  "appstore/screenshots/en_2.png": {
   "name": "en_2.png",
-  "size": 233780,
-  "md5": "335738e6a2c180c4e3546a5faecf6960"
+  "size": 244249,
+  "md5": "01f9bb4a1b0cfed0595c28413cf10b7e"
  },
  "appstore/screenshots/en_3.png": {
   "name": "en_3.png",
-  "size": 140491,
-  "md5": "9ca724d5914cf3a662cfbf03a56b7d50"
+  "size": 155340,
+  "md5": "b992d851a2684cdc68206b6793791b1b"
  },
  "appstore/screenshots/en_4.png": {
   "name": "en_4.png",
-  "size": 140464,
-  "md5": "027e5c88a384e02f489cccc84202465d"
+  "size": 108795,
+  "md5": "e4e57af5370c124c4cf33d4c25ebb852"
  },
  "appstore/screenshots/en_5.png": {
   "name": "en_5.png",
-  "size": 99179,
-  "md5": "9dd87fe2f288c20d17d64d0b74e87e83"
+  "size": 105825,
+  "md5": "a31c287999450082349d1f4b59a58ca5"
  },
  "appstore/screenshots/en_6.png": {
   "name": "en_6.png",
-  "size": 141402,
-  "md5": "3f73153b12417f998e0fbc57ec750d46"
+  "size": 143876,
+  "md5": "2f50988c83119c6ba0416cc7f7408548"
  },
  "appstore/screenshots/es_1.png": {
   "name": "es_1.png",
-  "size": 146286,
-  "md5": "13038bb0234117196b8c9d64e217ea44"
+  "size": 151981,
+  "md5": "971e47abebbdcbb9d5c0d45774dab7e9"
  },
  "appstore/screenshots/es_2.png": {
   "name": "es_2.png",
-  "size": 248996,
-  "md5": "10fe60cc82124111a9e070bf96f13787"
+  "size": 255907,
+  "md5": "8361e58ffcb6a4419110e40b47fa2a46"
  },
  "appstore/screenshots/es_3.png": {
   "name": "es_3.png",
-  "size": 137445,
-  "md5": "b56c23632aa09b9b1f960c5682dd4957"
+  "size": 156303,
+  "md5": "4af987fa894988e7637a1ffa0e6576f8"
  },
  "appstore/screenshots/es_4.png": {
   "name": "es_4.png",
-  "size": 138337,
-  "md5": "9e2ea0c4d6ca143c6503c210d1946ec8"
+  "size": 104521,
+  "md5": "211d4ea0f27ea4e0a59dfb4bbdbdb174"
  },
  "appstore/screenshots/es_5.png": {
   "name": "es_5.png",
-  "size": 94155,
-  "md5": "9e4fece16defe23e7f56b7926d18cb46"
+  "size": 102704,
+  "md5": "61b3571d032759f3b8c42aa552e0bd10"
  },
  "appstore/screenshots/es_6.png": {
   "name": "es_6.png",
-  "size": 136528,
-  "md5": "8d6db4634be6c341c82c035d4798a2ab"
+  "size": 142732,
+  "md5": "5355c807064d1dff6700a68fd6ec86c5"
  },
  "appstore/screenshots/fr_1.png": {
   "name": "fr_1.png",
-  "size": 147784,
-  "md5": "717304b3ea41e17e0f7b8cbbf93c4b63"
+  "size": 152941,
+  "md5": "903ce74d38480cb999a8481470ca58a7"
  },
  "appstore/screenshots/fr_2.png": {
   "name": "fr_2.png",
-  "size": 243389,
-  "md5": "a887ebe9065a88e45a22190622b87998"
+  "size": 247863,
+  "md5": "8724758bf7293288e97461a175d1e626"
  },
  "appstore/screenshots/fr_3.png": {
   "name": "fr_3.png",
-  "size": 141255,
-  "md5": "0647dc07d157d876708817779e4f51a2"
+  "size": 155784,
+  "md5": "1cf55ebfe315de17d3b70933aa16bd1e"
  },
  "appstore/screenshots/fr_4.png": {
   "name": "fr_4.png",
-  "size": 140374,
-  "md5": "7c227c1ebc92d439b928cefcc29229b8"
+  "size": 107038,
+  "md5": "3526bc06b1bae8e1c724a4b8cd0d61ad"
  },
  "appstore/screenshots/fr_5.png": {
   "name": "fr_5.png",
-  "size": 97808,
-  "md5": "c3443736ea9f1ce4de62443842a22ab9"
+  "size": 102355,
+  "md5": "9667845af5abe57e43b9c63087916f3f"
  },
  "appstore/screenshots/fr_6.png": {
   "name": "fr_6.png",
-  "size": 138858,
-  "md5": "caada7338b5f33f18db5cdaf3684eaf6"
+  "size": 139527,
+  "md5": "37c2185f11331a05e4affc6481dd0360"
  },
  "appstore/screenshots/tr_1.png": {
   "name": "tr_1.png",
-  "size": 151801,
-  "md5": "61407faf6547893b579318fe139776b8"
+  "size": 154180,
+  "md5": "85fd2448bd46b6321f836153499ddc29"
  },
  "appstore/screenshots/tr_2.png": {
   "name": "tr_2.png",
-  "size": 242332,
-  "md5": "64b26ab30554f7278c55f46443247da1"
+  "size": 251540,
+  "md5": "04a031164e42d9ebc49a12f44fd2277d"
  },
  "appstore/screenshots/tr_3.png": {
   "name": "tr_3.png",
-  "size": 140112,
-  "md5": "806b671c34b776085f311337bfc8025a"
+  "size": 159940,
+  "md5": "8dd9b97d0fee032f7113c3d86aacfd57"
  },
  "appstore/screenshots/tr_4.png": {
   "name": "tr_4.png",
-  "size": 143793,
-  "md5": "81966544be0d40d516767f9bccbd178c"
+  "size": 108143,
+  "md5": "fbe40a4a0b103355b59446e283b953a0"
  },
  "appstore/screenshots/tr_5.png": {
   "name": "tr_5.png",
-  "size": 100305,
-  "md5": "f20c4363129a43ac25a6f8599d8f3bcd"
+  "size": 107662,
+  "md5": "f166c6445ce502575020fbf2ceffb4ef"
  },
  "appstore/screenshots/tr_6.png": {
   "name": "tr_6.png",
-  "size": 139179,
-  "md5": "16b442fdc8d1344c7d4d35bec725a19a"
+  "size": 143522,
+  "md5": "4a40c002290ccd273ad819fe320618f4"
  },
  "appstore/iap_review.png": {
   "name": "iap_review.png",
