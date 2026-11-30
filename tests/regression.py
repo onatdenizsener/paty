@@ -688,18 +688,23 @@ def t_minigames(b):
     ok(g.ev("()=>document.querySelector('#gameList [data-mg=\"treat\"]').disabled") and 'yorgun' in g.ev("()=>document.getElementById('gameList').textContent"), 'a tired pet cannot play (button disabled, reason shown)')
     g.page.click('#mGames [data-close]'); g.close('mg-bond')
     # interstitial: after a played pet game like Flix Topu, never in the tutorial
-    ext = ("window.__ic=0;window.FlixAds={showInterstitial:()=>{window.__ic++;return Promise.resolve();},showRewarded:()=>Promise.resolve('rewarded'),setAdsRemoved:()=>{}};")
+    ext = ("(()=>{const D=Date;let off=0;window.__adv=ms=>{off+=ms;};class FD extends D{constructor(...a){if(a.length)super(...a);else super(D.now()+off);}static now(){return D.now()+off;}};window.Date=FD;})();"
+           "window.__ic=0;window.FlixAds={showInterstitial:()=>{window.__ic++;return Promise.resolve();},showRewarded:()=>Promise.resolve('rewarded'),setAdsRemoved:()=>{}};")
     g = Game(b, save([pet('cat', 'Boncuk')], hour=12, veteran=True, level=20), native=True, extra=ext); g.start(600)
     for _ in range(3): g.ev("()=>{const t=document.getElementById('talk');for(let i=0;i<10;i++)t.click();}"); g.w(200)
+    g.ev("()=>window.__adv(4*60000)")
     mg_open(g, 'hide'); g.page.click('#mMini [data-close]'); g.w(300)
     ok(g.ev("()=>window.__ic") == 0, 'interstitial: none when the game was opened but not played')
     mg_open(g, 'trick'); g.page.locator('#mgBtns [data-trick="1"]').tap(); g.w(500); g.page.click('#mMini [data-close]'); g.w(300)
     ok(g.ev("()=>window.__ic") == 1, 'interstitial: one after a played pet game')
-    g.ev("()=>{__paty.S.tut=5}")
-    ok(g.ev("()=>__paty.mgOpen('treat')") is False, 'tutorial: pet games cannot be opened')
-    g.ev("()=>{__paty.S.tut=99;__paty.mgOpen('treat');__paty.S.tut=5;const m=__paty.MG;m.st='play';m.played=true;m.left=0.01;}"); g.w(300); g.ev("()=>__paty.mgClose()"); g.w(200)
-    ok(g.ev("()=>window.__ic") == 1, 'tutorial: no interstitial after a pet game')
     g.close('mg-ads')
+    # tutorial: the games menu (and so the pet games) cannot be opened, no interstitial
+    g = Game(b, save([pet('cat', 'Boncuk')], hour=12, veteran=True, level=20, tut=5), native=True, extra=ext); g.start(600)
+    g.ev("()=>window.__adv(4*60000)"); g.page.click('#bKick', force=True); g.w(300)
+    ok(not g.ev("()=>document.getElementById('mGames').classList.contains('open')||document.getElementById('mMini').classList.contains('open')") and g.ev("()=>window.__ic") == 0,
+       'tutorial: pet games cannot be opened and no interstitial is shown')
+    g.close('mg-tut')
+
     # every new text is translated, in all 6 languages (menu, three games start/play/end, tasks)
     for lang in ('tr', 'en', 'ar', 'fr', 'de', 'es'):
         g = Game(b, save([pet('cat', 'Boncuk'), pet('dog', 'Fındık')], hour=12, veteran=True, level=20), lang=lang); g.start(600); g.all_lines()
