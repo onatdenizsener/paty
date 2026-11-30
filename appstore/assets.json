@@ -183,5 +183,10 @@
   "name": "iap_review.png",
   "size": 217269,
   "md5": "d70dfe4dfd7a2d201b5c6c5c8fcbafcf"
+ },
+ "appstore/iap_review_coins.png": {
+  "name": "iap_review_coins.png",
+  "size": 237929,
+  "md5": "bf7fbe5a2723eafa7e3053faeec93250"
  }
 }

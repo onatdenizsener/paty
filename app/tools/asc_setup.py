@@ -135,8 +135,9 @@ def app_info(app):
     # Age rating (Apple's 2025+ system: 4+ / 9+ / 13+ / 16+ / 18+). Every answer is written explicitly, matching what
     # Paty really contains, so the result is 4+:
     #   advertising yes (AdMob; Apple lists Advertising under 4+), contests INFREQUENT (daily tasks and a mini-game high
-    #   score = "achievement of personal goals", still 4+), no loot boxes (the shelter refresh is paid with gold, which
-    #   cannot be bought; exotic pets are bought directly with gems, nothing random for real money), no social media,
+    #   score = "achievement of personal goals", still 4+), no loot boxes (coins and gems can be bought, so nothing bought
+    #   with them is random: every item is shown before it is bought, the shelter refresh is free on a timer, the
+    #   neighbour gift names the next sticker; tests/regression.py 'coins' scans this), no social media,
     #   no chat, no user content, no web access, no gambling, no violence / fear / mature themes.
     # Fields Apple adds later (e.g. Shared Location, Dating and Relationships from Nov 2026) are answered "no"/"NONE"
     # when their type is clear from the current value; otherwise they are listed as a manual step instead of guessing.
@@ -291,7 +292,7 @@ def iaps(app):
             if pid in have: iap = have[pid]
             else:
                 iap = post('/v2/inAppPurchases', {'data': {'type': 'inAppPurchases', 'attributes': {'name': p['refName'], 'productId': pid, 'inAppPurchaseType': p['type'],
-                                                                                                 'reviewNote': M['iapReviewNote'], 'familySharable': False},
+                                                                                                 'reviewNote': p.get('reviewNote', M['iapReviewNote']), 'familySharable': False},
                                                          'relationships': {'app': {'data': {'type': 'apps', 'id': app['id']}}}}})['data']
                 note('IAP', '%s oluşturuldu (%s)' % (pid, p['type']))
             iid = iap['id']
@@ -334,7 +335,7 @@ def iaps(app):
                 rs = get('/v2/inAppPurchases/%s/appStoreReviewScreenshot' % iid).get('data')
             except ApiError: rs = None
             if not rs or (rs['attributes'].get('assetDeliveryState') or {}).get('state') not in ('COMPLETE', 'UPLOAD_COMPLETE'):
-                f = ROOT / 'appstore' / 'iap_review.png'
+                f = ROOT / p.get('reviewScreenshot', 'appstore/iap_review.png')  # 1290x2796, the store screen of this product
                 r = post('/v1/inAppPurchaseAppStoreReviewScreenshots', {'data': {'type': 'inAppPurchaseAppStoreReviewScreenshots', 'attributes': {'fileName': f.name, 'fileSize': f.stat().st_size},
                                                                                  'relationships': {'inAppPurchaseV2': {'data': {'type': 'inAppPurchases', 'id': iid}}}}})['data']
                 upload_asset(r, f)
