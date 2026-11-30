@@ -1298,6 +1298,7 @@ function refresh(){
   const hh=String(Math.floor(tod()/60)).padStart(2,'0'),mm=String(Math.floor(tod()%60)).padStart(2,'0');
   document.getElementById('hTime').textContent=`Gün ${dayIdx()-S.startDay+1} · ${hh}:${mm}`;
   document.getElementById('hCoins').textContent=S.coins;document.getElementById('hGems').textContent=S.gems||0;
+  {const sb=document.querySelector('#shopList .shopbal b');if(sb){const bs=document.querySelectorAll('#shopList .shopbal b');bs[0].textContent=S.coins;if(bs[1])bs[1].textContent=S.gems||0;}} // shop balance follows purchases made in the gem store on top of it
   const sb=document.getElementById('bShop');let nb=sb.querySelector('.badge');if(S.shelterNews){if(!nb){nb=document.createElement('span');nb.className='badge';nb.textContent='!';sb.appendChild(nb);}}else if(nb)nb.remove();
   document.getElementById('hLvl').textContent=`Sv ${S.level}`;
   document.getElementById('hXp').style.width=Math.round(S.xp/xpNeed(S.level)*100)+'%';
@@ -1518,6 +1519,9 @@ function give(r,why){if(r.c)S.coins+=r.c;if(r.g)S.gems=(S.gems||0)+r.g;if(r.food
 let hubTab='day';
 const silCoat={w:'#3e4460',s:'#3e4460',b:'#3e4460',B:'#3e4460',S:'#3e4460',A:'#3e4460',p:'#3e4460',e:'#2a2e44',t:'#3e4460',n:'#2a2e44',o:'#2a2e44'};
 const albImg={};function albumImg(kind,coat,sil){const k=kind+(sil?'#':JSON.stringify(coat));if(!albImg[k]){const sp=sprOf(kind,sil?silCoat:coat,'A');albImg[k]=url(sp.rows,sp.map,3);}return albImg[k];}
+// Album: a short, kid-friendly fact for every species (tap the ? next to its name)
+const SPINFO={"cat": "Yumuşak patili, bıyıklarıyla yön bulan bir memeli. Günde 12-16 saat uyur, mutluyken mırlar.", "dog": "İnsanın en eski dostu. Burnu bizimkinden binlerce kat güçlü koku alır, sevinince kuyruk sallar.", "hamster": "Yanaklarına yiyecek dolduran küçük bir kemirgen. Geceleri uyanıktır, çarkında kilometrelerce koşabilir.", "fish": "Solungaçlarıyla sudan oksijen alır. Temiz suyu ve düzenli yemi sever.", "bird": "Avustralya'dan gelen küçük bir papağan. Sürüyle yaşar, ötmeyi ve sesleri taklit etmeyi sever.", "rabbit": "Uzun kulaklı, ot yiyen bir memeli. Dişleri hiç durmadan uzar, mutluyken havaya zıplar.", "squirrel": "Ağaçlarda yaşayan, kabarık kuyruklu bir kemirgen. Kış için fındık ve ceviz saklar.", "turtle": "Sırtındaki sert kabuğuyla korunan bir sürüngen. Çok yavaş yürür ama çok uzun yaşar.", "hedgehog": "Sırtı dikenlerle kaplı küçük bir memeli. Korkunca top gibi kıvrılır, geceleri böcek avlar.", "fennec": "Çölde yaşayan en küçük tilki. Kocaman kulakları onu serin tutar ve kumun altındaki sesleri duyar.", "tarantula": "8 bacaklı, tüylü büyük bir örümcek. Ağ örmek yerine yuva kazar ve avını pusuda bekler.", "snake": "Zehirsiz ve uysal bir yılan. Dilini çıkararak koku alır, büyüdükçe derisini değiştirir.", "shark": "Sığ mercan resiflerinde yaşayan küçük ve sakin bir köpek balığı. Gündüz dinlenir, gece avlanır.", "chameleon": "Renk değiştirebilen bir kertenkele. Gözlerini ayrı ayrı oynatır, uzun yapışkan diliyle böcek yakalar.", "owl": "Geceleri avlanan bir kuş. Başını neredeyse arkasına kadar çevirebilir ve çok sessiz uçar.", "axolotl": "Meksika'dan gelen ve sudan hiç çıkmayan bir semender. Hep gülümsüyor gibi görünür, kaybettiği uzuvları yeniden çıkarabilir.", "redpanda": "Ağaçlarda yaşayan ve çoğunlukla bambu yiyen bir memeli. Üşüyünce kabarık kuyruğuyla yüzünü sarar."};
+const albInfo=new Set();
 function renderTasks(){
   const tabs=[['day','Bugün'],['week','Hafta'],['ach','Başarılar'],['album','Albüm']];
   const cnt={day:S.tasks.filter(t=>!t.claimed&&taskProg(t)>=t.n).length+(streakReady()?1:0),week:S.week?S.week.goals.filter(g=>!g.claimed&&weekProg(g)>=g.n).length:0,ach:ACH.filter(achReady).length,album:Object.keys(SP).filter(albumReady).length};
@@ -1544,7 +1548,7 @@ function renderTasks(){
   else{
     h+=`<p class="note" style="margin:0 0 4px">Barınakta ve dükkanlarda gördüğün her cins albüme girer, sahiplendiklerin yıldız alır. Bir türün tüm cinslerini bulursan ödül: ${ALBUM_R.c} altın + ${ALBUM_R.g} elmas. · Keşfedilen: ${albumCount(1)}/${albumTotal()} · Sahiplenilen: ${albumCount(2)}</p>`;
     Object.keys(SP).sort((a,b)=>SP[a].lv-SP[b].lv).forEach(k=>{const L=albumList(k),sp=SP[k],seen=L.filter(e=>S.album[e.key]>=1).length,lock=S.level<sp.lv;
-      h+=`<div class="alb"><div class="ah"><b>${sp.n}</b>${sp.ex?' <span class="exb">EGZOTİK</span>':''} <small>${seen}/${L.length}${lock?' · Sv '+sp.lv:''}</small>${albumReady(k)?`<button data-alb="${k}" class="c4">Ödülü al</button>`:S.albumClaim[k]?'<small class="ok">✓</small>':''}</div><div class="ag">`+
+      h+=`<div class="alb"><div class="ah"><b>${sp.n}</b>${sp.ex?' <span class="exb">EGZOTİK</span>':''} <button type="button" class="ainfo" data-info="${k}" aria-expanded="${albInfo.has(k)}" aria-label="${tr('Bu tür hakkında')}">?</button> <small>${seen}/${L.length}${lock?' · Sv '+sp.lv:''}</small>${albumReady(k)?`<button data-alb="${k}" class="c4">Ödülü al</button>`:S.albumClaim[k]?'<small class="ok">✓</small>':''}</div>${albInfo.has(k)&&SPINFO[k]?`<p class="afact">${SPINFO[k]}</p>`:''}<div class="ag">`+
         L.map(e=>{const v=S.album[e.key]||0;return `<div class="ae ${v?'':'no'}"><img src="${albumImg(k,e.coat,!v)}" alt="">${v===2?'<i></i>':''}<small>${v?esc(e.n):'?'}</small></div>`;}).join('')+'</div></div>';});
   }
   document.getElementById('taskList').innerHTML=h;
@@ -1555,6 +1559,7 @@ document.getElementById('taskList').onclick=e=>{
   const b=e.target.closest('[data-claim]');if(b&&!b.disabled){const t=S.tasks[+b.dataset.claim];if(t.claimed)return;t.claimed=true;S.c.task++;give({c:t.r,g:1});addXP(10);}
   const w=e.target.closest('[data-week]');if(w&&!w.disabled){const g=S.week.goals[+w.dataset.week];if(g.claimed)return;g.claimed=true;S.c.claimW++;give(WEEK_R);}
   const a=e.target.closest('[data-ach]');if(a&&!a.disabled){const d=ACH.find(x=>x.id===a.dataset.ach);if(!d||!achReady(d))return;S.ach[d.id]=1;give(d.r);say(`Başarı: ${d.n}! Ödülün kasaya kondu.`);}
+  const inf=e.target.closest('[data-info]');if(inf){const k=inf.dataset.info;albInfo.has(k)?albInfo.delete(k):albInfo.add(k);blip(660,.03);const sc=document.querySelector('#mTasks .box'),y=sc?sc.scrollTop:0;renderTasks();if(sc)sc.scrollTop=y;return;}
   const al=e.target.closest('[data-alb]');if(al&&albumReady(al.dataset.alb)){S.albumClaim[al.dataset.alb]=1;give(ALBUM_R);}
   renderTasks();refresh();save();};
 document.getElementById('bTasks').onclick=()=>{if(!S.started)return;if(S.tut<99){toast('Önce Flix\'i dinle');return;}
@@ -1686,7 +1691,7 @@ window.__flixGrant=(id,tx)=>{
   if(tx){S.txs=S.txs||[];if(S.txs.includes(tx))return;S.txs.push(tx);if(S.txs.length>300)S.txs.splice(0,S.txs.length-300);}
   if(p.g){S.gems=(S.gems||0)+p.g;jingle([784,988,1175,1568]);toast(`+${p.g} elmas`);haptic(40);}
   if(p.noads){if(!S.noAds)toast('Reklamsız aktif. Teşekkürler!');S.noAds=true;if(window.FlixAds)window.FlixAds.setAdsRemoved(true);}
-  save();refresh();if(document.getElementById('mIap').classList.contains('open'))renderIAP();if(A&&A.mode==='exotic')renderAdopt();
+  save();refresh();if(document.getElementById('mIap').classList.contains('open'))renderIAP();if(document.getElementById('mShop').classList.contains('open'))renderShop();if(A&&A.mode==='exotic')renderAdopt();
 };
 function priceLabel(id){if(!NATIVE)return 'Demo';const n=NAT();return (n&&n.price(id))||'…';}
 function renderIAP(){
@@ -1696,7 +1701,7 @@ function renderIAP(){
     (S.noAds?'<p class="note">Reklamsız paket aktif.</p>':'')+
     (NATIVE?'<div class="setrow"><button class="dark" data-restore="1">Satın alımları geri yükle</button></div>':'<p class="note">Web sürümü: bu bir demo, gerçek ödeme alınmaz. Uygulamada ödeme App Store üzerinden yapılır.</p>');
 }
-function openIAP(){parentGate(()=>{renderIAP();openM('mIap');});}
+function openIAP(){renderIAP();openM('mIap');} // no parental gate before purchases (owner decision); Apple's own purchase sheet asks for confirmation
 // ---- parental gate: before the gem / No Ads store and before any link that leaves the game.
 // An adult answers a multiplication written in words and then holds the button for 3 seconds (App Store style).
 const NUMW=['','bir','iki','üç','dört','beş','altı','yedi','sekiz','dokuz'];
@@ -2353,7 +2358,7 @@ const LICENSES=[
   ['Google Mobile Ads SDK','Google hizmet şartları','Google LLC'],
 ];
 const ADS_TERMS='https://developers.google.com/admob/terms';
-function openExt(u){parentGate(()=>openExt0(u));}
+function openExt(u){openExt0(u);} // no parental gate (owner decision, 30 Nov 2026)
 function openExt0(u){blip(700,.03);
   if(/^mailto:/i.test(u)){try{location.href=u;}catch(e){}return;}
   try{const C=window.Capacitor,B=C&&C.Plugins&&C.Plugins.Browser;if(NATIVE&&B&&B.open){B.open({url:u});return;}}catch(e){}

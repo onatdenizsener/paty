@@ -58,7 +58,7 @@ Derleme: `python3 src/build.py` → `index.html`. Uygulama için `cd app && npm 
 **İnceleme**
 - Egzotik dükkan elmasla çalışıyor. Barınağı yenilemek altınla yapılıyor (altın satın alınamaz), böylece gerçek parayla rastgele ödül ("loot box") yok. Olasılıklar yine de barınakta yazıyor.
 - Test paneli App Store derlemesinde yok: `app/tools/build_www.py` `/*@dev*/ … /*@enddev*/` arasını kesip atıyor ve kalırsa build'i durduruyor; kod kalsa bile `NATIVE` derlemede hiç gösterilmiyor. Panel yalnızca web demosunda var.
-- **Ebeveyn kontrolü:** Elmas / Reklamsız mağazası ve oyundan çıkan her bağlantı (yasal sayfalar, e-posta) öncesinde: yazıyla yazılmış bir çarpma sorusu + düğmeyi 3 saniye basılı tutma (6 dilde).
+- **Ebeveyn kontrolü:** Yok (sahibin kararı, 30 Kasım 2026). Satın almalar Apple'ın ödeme ekranıyla onaylanır; uygulama "Çocuklar" kategorisinde değil, bu yüzden Apple 1.3 ebeveyn kapısı şartı uygulanmaz.
 - **Kitle:** Uygulama içi metin gizlilik politikasıyla aynı: genel kitleye yönelik, çocuklar için ebeveyn gözetimi önerilir.
 - Bildirim izni eğitimden sonra, açıklama yapılarak soruluyor. Bildirimler nazik dilli, günde en fazla 2, 21:00-08:00 arası hiç yok; bir dostun dolaşmaya çıkabileceği durumda önceden "seni özledi" hatırlatması gider.
 
