@@ -12,7 +12,7 @@ Retro piksel evcil hayvan oyunu (Flix Toys). Oyuncu barınaktan ilk kedisini ya 
 | `src/index.src.html` | Sayfa iskeleti ve stiller |
 | `src/fonts/` | Pixelify Sans (SIL OFL). Oyuna gömülür, internetten hiçbir şey yüklenmez |
 | `src/build.py` | `src/` → `index.html` (tek dosya) |
-| `tests/regression.py` | Playtest düzeltmelerinin regresyon testleri (Playwright, gerçek dokunma): çevrimdışı simülasyon, dolaşma kuralları, arama, istismarlar, ebeveyn kontrolü, test paneli, kayıtlar |
+| `tests/regression.py` | Playtest düzeltmelerinin regresyon testleri (Playwright, gerçek dokunma): çevrimdışı simülasyon, dolaşma kuralları, arama, istismarlar, ebeveyn kapısının olmaması, test paneli, kayıtlar |
 | `app/www/ads-config.js` | AdMob kimlikleri ve ayarları (boşsa Google test reklamı) |
 | `app/www/ads.js` | AdMob servisi (Flix oyunlarındaki son, düzeltilmiş sürüm) |
 | `app/www/native-bridge.js` | App Store satın almaları, geri yükleme, titreşim, yerel bildirimler |
@@ -167,7 +167,7 @@ Oyun Türkçe (varsayılan), İngilizce, Arapça (sağdan sola), Fransızca, Alm
 - Mağaza: 6 dilde ad, alt başlık, açıklama, anahtar kelime, IAP adları ve 6'şar dilli ekran görüntüsü (`appstore/screenshots/<dil>_N.png`).
 
 ## Durum (30 Kasım 2026)
-- Bitti: çatı katı (+2 dost yeri, Yıldız Avı), dekorlar, albüm, başarılar, haftalık hedefler, 7 günlük giriş takvimi, bağ seviyeleri, mevsim hediyeleri, büyük yazı, ebeveyn kontrolü. Dostlar kalıcı olarak kaybolmaz.
+- Bitti: çatı katı (+2 dost yeri, Yıldız Avı), dekorlar, albüm, başarılar, haftalık hedefler, 7 günlük giriş takvimi, bağ seviyeleri, mevsim hediyeleri, büyük yazı. Dostlar kalıcı olarak kaybolmaz.
 - Test paneli yalnızca web demosunda (`/*@dev*/` bloğu, App Store derlemesinden kesilir).
 - Testler: `python3 tests/regression.py` (Playwright). Font yaması: `python3 src/fonts/patch_pixelify.py`.
 - Mağaza: `appstore/metadata.json` metinleri ve 36 ekran görüntüsü güncel oyuna göre yenilendi (30 Kasım).

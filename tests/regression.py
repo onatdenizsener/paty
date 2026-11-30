@@ -428,13 +428,15 @@ def t_migration(b):
 def t_gate(b):
     g = Game(b, save([pet('cat', 'Boncuk')], hour=12, veteran=True)); g.start(600); g.all_lines()
     g.page.click('#bShop'); g.w(200); g.buy('iap'); g.w(300)
-    ok(g.ev("()=>document.getElementById('mIap').classList.contains('open')&&!document.getElementById('mGate').classList.contains('open')"), 'gem store opens directly (no gate before purchases)')
+    ok(g.ev("()=>document.getElementById('mIap').classList.contains('open')&&!document.getElementById('mGate')"), 'gem store opens directly (no gate before purchases)')
     g.close('gate')
     g = Game(b, save([pet('cat', 'Boncuk')], hour=12, veteran=True)); g.start(600); g.all_lines()
     g.ev("()=>{window.__opened=[];window.open=(u)=>{window.__opened.push(u);return null;};}")
     g.page.click('#bSet'); g.w(200); g.page.click('#setBody [data-s="legal"]'); g.w(200); g.page.click('#legalBody [data-url*="kvkk"]'); g.w(200)
-    ok(g.ev("()=>window.__opened.length===1&&!document.getElementById('mGate').classList.contains('open')"), 'external links open directly (no gate)')
-    ok('genel kitleye' in g.ev("()=>document.getElementById('legalBody').textContent"), 'legal: "genel kitleye yöneliktir" wording')
+    ok(g.ev("()=>window.__opened.length===1&&!document.getElementById('mGate')"), 'external links open directly (no gate)')
+    legal = g.ev("()=>document.getElementById('legalBody').textContent")
+    ok('genel kitleye' in legal, 'legal: "genel kitleye yöneliktir" wording')
+    ok('ebeveyn kontrolü' not in legal, 'legal: no parental-check claim (there is no gate)')
     g.close('gate-links')
 
 
@@ -875,7 +877,7 @@ NATIVE_MOCK = ("window.__buyRes={};window.__restoreIds=['paty_noads'];window.Fli
 @test('coins')
 def t_coins(b):
     shop_open = "()=>document.getElementById('mShop').classList.contains('open')"
-    # 1. web demo: "Satın alımlar" at the top of the shop has coin packs; parental gate first; demo grant; saved
+    # 1. web demo: "Satın alımlar" at the top of the shop has coin packs; no parental gate; demo grant; saved
     g = Game(b, save([pet('cat', 'Boncuk')], hour=12, veteran=True, level=6, coins=100)); g.start(600); g.all_lines()
     g.page.click('#bShop'); g.w(300)
     tabs = g.ev("()=>[...document.querySelectorAll('#shTabs [role=tab]')].map(b=>b.dataset.stab)")
@@ -998,7 +1000,7 @@ def t_coins(b):
                 if depth == 0: defs[m.group(1)] = src[i:j + 1]; break
     for m in re.finditer(r'(?:^|\n)\s*const\s+(\w+)\s*=\s*(?:\([^)]*\)|\w+)\s*=>([^\n]*)', src): defs.setdefault(m.group(1), m.group(2))
     COSMETIC = {'puff', 'puffAt', 'blip', 'jingle', 'toast', 'say', 'refresh', 'save', 'renderShop', 'renderAdopt', 'renderIAP', 'closeM', 'openM', 'haptic', 'bubble',
-                'goTo', 'goAny', 'toRoom', 'wake', 'addXP', 'tr', 'scrollIntoView', 'parentGate'}
+                'goTo', 'goAny', 'toRoom', 'wake', 'addXP', 'tr', 'scrollIntoView'}
     RAND = re.compile(r'Math\.random|\brnd\(|rollAnimal|rollRar|fillShelter|newShelterDay')
     def reaches(name, seen, depth):
         if name in COSMETIC or name in seen or depth > 4 or name not in defs: return None

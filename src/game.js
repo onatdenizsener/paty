@@ -394,7 +394,7 @@ const BAL={
   KICK_ROUND_MAX:40,STAR_ROUND_MAX:50,GAME_COIN_DAY:150, // mini-game coins per round and per day (both games together)
   CLOCK_BACK_RESET:3*1440,  // if the device clock is this far behind the latest time seen, trust the device clock again
   INTER_SENSITIVE_MS:5*60000, // no interstitial this long after a pet wandered off or came home
-  GATE_HOLD_MS:3000,GATE_REMEMBER_MS:60000,RESET_HOLD_MS:3000,
+  RESET_HOLD_MS:3000,
   // ---- economy (balance pass, tuned with the 10,000-player simulation) ----
   XP_BASE:35,XP_LIN:12,XP_SQ:.85, // XP to go from level l to l+1: XP_BASE + XP_LIN*l + XP_SQ*l*l
   PASSIVE_EVERY:30,         // a happy pet earns 1 coin per this many minutes while you play (x2 exotic, x1.5 bond 4+)...
@@ -1693,9 +1693,9 @@ function refresh(){
 }
 
 // ================= MODALS =================
-// Modals made by the game (parental gate, pet options) use the same look as the ones in the page.
+// Modals made by the game (pet options) use the same look as the ones in the page.
 function mkModal(id,z){const m=document.createElement('div');m.className='modal';m.id=id;m.style.zIndex=z;m.innerHTML='<div class="box"></div>';document.body.appendChild(m);return m;}
-mkModal('mGate',30);mkModal('mPet',21);
+mkModal('mPet',21);
 // A modal opened by a touch (pointerdown) must not be closed by the click the browser sends right after the same touch:
 // when a modal opens while a pointerdown is being handled, every click inside it in the next MODAL_GUARD_MS is dropped
 // (backdrop, close buttons and contents). Modals opened by a click need no guard.
@@ -1703,7 +1703,7 @@ const MODAL_GUARD_MS=400;
 const openM=id=>{const m=document.getElementById(id),ev=window.event,down=!!ev&&/^(pointerdown|touchstart|mousedown)$/.test(ev.type);m._openT=down?performance.now():-1e9;m.classList.add('open');};
 const closeM=id=>document.getElementById(id).classList.remove('open');
 document.addEventListener('click',e=>{const m=e.target.closest&&e.target.closest('.modal.open');if(m&&performance.now()-(m._openT||0)<MODAL_GUARD_MS){e.stopPropagation();e.preventDefault();}},true);
-document.querySelectorAll('.modal').forEach(m=>m.addEventListener('click',e=>{if(e.target===m||e.target.hasAttribute('data-close')){m.classList.remove('open');if(m.id==='mKick'){const played=K&&K.played;K=null;if(played)maybeInterstitial();}if(m.id==='mSearch'){srch=null;refresh();}if(m.id==='mStar'){const played=ST&&ST.played;ST=null;if(played)maybeInterstitial();}if(m.id==='mGate')gateCancel();}}));
+document.querySelectorAll('.modal').forEach(m=>m.addEventListener('click',e=>{if(e.target===m||e.target.hasAttribute('data-close')){m.classList.remove('open');if(m.id==='mKick'){const played=K&&K.played;K=null;if(played)maybeInterstitial();}if(m.id==='mSearch'){srch=null;refresh();}if(m.id==='mStar'){const played=ST&&ST.played;ST=null;if(played)maybeInterstitial();}}}));
 
 function shopItem(img,title,desc,price,id,dis,label){const own=label==='Evde'||label==='Senin';return `<div class="item"><img src="${img}" alt=""><div class="d"><b>${title}</b><br><small>${desc}</small></div><button data-buy="${id}" ${dis?'disabled':''}${own?' class="own"':''}>${label||coinImg+' '+price}</button></div>`;}
 const lockLbl=lv=>`<img src="${IC.lock}" alt=""> Sv ${lv}`;
@@ -2136,30 +2136,6 @@ function renderIAP(){
     (NATIVE?'<div class="setrow"><button class="dark" data-restore="1">Satın alımları geri yükle</button></div>':'<p class="note">Web sürümü: bu bir demo, gerçek ödeme alınmaz. Uygulamada ödeme App Store üzerinden yapılır.</p>');
 }
 function openIAP(focus){iapFocus=focus==='coins'?'coins':'gems';renderIAP();openM('mIap');} // no parental gate before purchases (owner decision); Apple's own purchase sheet asks for confirmation
-// ---- parental gate: before the gem / No Ads store and before any link that leaves the game.
-// An adult answers a multiplication written in words and then holds the button for 3 seconds (App Store style).
-const NUMW=['','bir','iki','üç','dört','beş','altı','yedi','sekiz','dokuz'];
-let gateOK=-1e9,GATE=null;
-function parentGate(then){if(Date.now()-gateOK<BAL.GATE_REMEMBER_MS){then();return;}
-  const a=3+Math.floor(Math.random()*7),b=3+Math.floor(Math.random()*7);GATE={a,b,then,t:0,raf:0};
-  const box=document.querySelector('#mGate .box');
-  box.innerHTML=`<h2>Ebeveyn kontrolü <button data-close>Vazgeç</button></h2>
-    <p style="font-size:14px;margin-bottom:8px">Bu bölüm yetişkinler içindir. Devam etmek için soruyu cevaplayın, sonra düğmeyi 3 saniye basılı tutun.</p>
-    <p style="font-size:16px;margin:6px 0"><b>Soru: ${NUMW[a]} kere ${NUMW[b]} kaç eder?</b></p>
-    <div class="namerow"><input id="gateIn" inputmode="numeric" pattern="[0-9]*" maxlength="3" autocomplete="off" aria-label="Cevap"></div>
-    <div class="foot"><button id="gateHold" class="c4" style="touch-action:none;user-select:none;-webkit-user-select:none">Basılı tut</button></div>
-    <p class="note" id="gateMsg"></p>`;
-  const btn=box.querySelector('#gateHold'),msg=box.querySelector('#gateMsg');
-  const stop=()=>{if(GATE){cancelAnimationFrame(GATE.raf);GATE.t=0;}btn.style.background='';};
-  btn.addEventListener('pointerdown',e=>{e.preventDefault();if(!GATE)return;
-    const v=parseInt((document.getElementById('gateIn').value||'').trim(),10);
-    if(v!==GATE.a*GATE.b){msg.textContent=tr('Cevap doğru değil. Yeni bir soru geldi.');const th=GATE.then;setTimeout(()=>parentGate(th),900);GATE=null;return;}
-    msg.textContent=tr('Basılı tutmaya devam edin...');const t0=performance.now();
-    const step=()=>{if(!GATE)return;const k=Math.min(1,(performance.now()-t0)/BAL.GATE_HOLD_MS);btn.style.background=`linear-gradient(90deg,#38b764 ${k*100}%,transparent ${k*100}%)`;
-      if(k>=1){const th=GATE.then;GATE=null;gateOK=Date.now();closeM('mGate');th();return;}GATE.raf=requestAnimationFrame(step);};GATE.raf=requestAnimationFrame(step);});
-  ['pointerup','pointerleave','pointercancel'].forEach(t=>btn.addEventListener(t,()=>{if(GATE&&GATE.raf){stop();msg.textContent=tr('Düğmeyi 3 saniye basılı tutun.');}}));
-  openM('mGate');setTimeout(()=>{const i=document.getElementById('gateIn');if(i)i.focus();},60);}
-function gateCancel(){if(GATE){cancelAnimationFrame(GATE.raf);GATE=null;}}
 window.addEventListener('flixprices',()=>{if(document.getElementById('mIap').classList.contains('open'))renderIAP();});
 async function buyProduct(id,btn){
   if(!NATIVE){window.__flixGrant(id,'demo-'+Date.now());toast('Demo: gerçek ödeme alınmadı');return;}
@@ -2805,7 +2781,7 @@ function openLegal(){
   <p><b>Reklamlar:</b> Google AdMob reklamları gösterilir. Kişiselleştirilmiş reklam için önce izin istenir; Avrupa'da tercihini Ayarlar > Gizlilik Seçenekleri'nden değiştirebilirsin.</p>
   <p><b>Satın almalar:</b> Apple App Store üzerinden yapılır; ödeme bilgilerin bize ulaşmaz. Gerçek parayla rastgele ödül satılmaz: altın ve elmasla yalnızca seçtiğin şey doğrudan alınır, barınak yenilemesi ücretsizdir.</p>
   <p><b>Bildirimler:</b> İzin verirsen hatırlatmalar cihazında oluşturulur, hiçbir sunucuya gönderilmez.</p>
-  <p><b>Çocuklar:</b> Paty genel kitleye yöneliktir, özellikle çocuklara yönelik değildir. Çocuklar için ebeveyn gözetimi önerilir. Satın almalardan ve oyundan çıkan bağlantılardan önce ebeveyn kontrolü sorulur. Bilerek çocuklardan kişisel veri toplamayız.</p>
+  <p><b>Çocuklar:</b> Paty genel kitleye yöneliktir, özellikle çocuklara yönelik değildir. Çocuklar için ebeveyn gözetimi önerilir. Bilerek çocuklardan kişisel veri toplamayız.</p>
   <h4>Belgeler</h4><div class="lk">${LEGAL_LINKS.map(([n,u])=>`<button class="dark" data-url="${u}">${n} <span>↗</span></button>`).join('')}</div>
   <h4>Destek ve iletişim</h4><div class="lk"><button class="c3" data-url="mailto:${SUPPORT_MAIL}">E-posta: ${SUPPORT_MAIL} <span>↗</span></button></div>
   <h4>Açık kaynak lisansları</h4>${LICENSES.map(([n,l,c])=>`<div class="lic"><b data-noi18n>${n}</b><br><span ${l==='MIT'||l.startsWith('SIL')?'data-noi18n':''}>${l}</span> · <span data-noi18n>${c}</span></div>`).join('')}
@@ -3098,7 +3074,7 @@ document.getElementById('setBody').addEventListener('click',e=>{const b=e.target
 if(document.fonts&&document.fonts.ready)document.fonts.ready.then(snapTalk);
 snapTalk();
 if(!NATIVE)window.__paty={get S(){return S},F,SP,dims,MISS,tr,say,addXP,xpNeed,unlocksAt,renderShop,shopGo,renderTasks,openStar,renderGames,openLegal,fitRoom,ACH,DECOR,TOYS,ROOMS,
-  setTab:t=>{hubTab=t;},get ST(){return ST},get K(){return K},refresh,save,BAL,ek,catchUp,planNotifs,forecast,openSearch,canWander,inGrace,neglectLimit,seasonGift,tutToy,parentGate};
+  setTab:t=>{hubTab=t;},get ST(){return ST},get K(){return K},refresh,save,BAL,ek,catchUp,planNotifs,forecast,openSearch,canWander,inGrace,neglectLimit,seasonGift,tutToy};
 // ================= MINI GAMES: test hooks (web demo only) =================
 if(!NATIVE&&window.__paty)Object.defineProperties(window.__paty,{MG:{get:()=>MG_},mgOpen:{value:mgOpen},mgS:{value:mgS},mgClose:{value:mgClose},MGB:{value:MG},MG_GAMES:{value:MG_GAMES}});
 })();
