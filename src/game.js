@@ -374,9 +374,11 @@ const BAL={
   SLEEP_HUNGER:.08,AWAKE_HUNGER:.2, // hunger lost per minute asleep / awake
   SLEEP_CLEAN:.4,           // sleeping pets get dirty this much slower
   AWAY_HAPPY:.5,            // happiness drops this much slower while the game is closed
-  SICK_AFTER:120,           // minutes awake and very dirty before a pet gets sick
-  SITTER_EVERY:12*60,       // while you are away Flix fills an empty bowl from your food stock at most this often per pet (0 = never)
-  SITTER_HUNGER:30,         // ...when the pet's hunger is below this
+  AWAY_DRAIN:.5,            // hunger and cleanliness drop this much slower while the game is closed
+  AWAY_FLOOR:25,            // time away alone never takes hunger, happiness or cleanliness below this (a need already lower stays where it was)
+  SICK_AFTER:120,           // minutes awake and very dirty (while you play) before a pet gets sick; time away never makes a pet sick
+  SITTER_EVERY:4*60,        // while you are away Flix fills an empty bowl / feeder from your food stock at most this often per pet (0 = never)
+  SITTER_HUNGER:40,         // ...when the pet's hunger is below this
   NEGLECT_LIMIT:36*60,      // minutes of real neglect (unhappy AND hungry/dirty/sick) before a pet may wander off (x trait patience)
   NEGLECT_BOND:60,          // extra minutes per bond level above 1 (bond perk "1 saat daha uzun dayanır")
   NEGLECT_HOLD:.9,          // after an absence and whenever wandering is not allowed, neglect is held at this share of the limit
@@ -763,8 +765,9 @@ const wakeOk=p=>p.trait==='gece'?(isNight()?p.energy>=60:p.energy>=99):(!isNight
 function decay(p,gm){
   if(!alive(p))return;
   const sl=p.state==='sleep',gard=p.room==='bahce',h=hab(p);
-  p.hunger=clamp(p.hunger-gm*(sl?BAL.SLEEP_HUNGER:BAL.AWAKE_HUNGER)*tm(p,'hungerDecay')*rate(p,'h'));
-  p.clean=clamp(p.clean-gm*.09*rate(p,'c')*(gard?1.3:1)*(sl?BAL.SLEEP_CLEAN:1));
+  const aw=S.ev?BAL.AWAY_DRAIN:1; // while the game is closed needs drop slower
+  p.hunger=clamp(p.hunger-gm*aw*(sl?BAL.SLEEP_HUNGER:BAL.AWAKE_HUNGER)*tm(p,'hungerDecay')*rate(p,'h'));
+  p.clean=clamp(p.clean-gm*aw*.09*rate(p,'c')*(gard?1.3:1)*(sl?BAL.SLEEP_CLEAN:1));
   p.energy=clamp(p.energy+(sl?gm*.42*tm(p,'sleepGain')*furSleepX(p):-gm*.13*tm(p,'energyDecay')*rate(p,'e')*(p.sick?1.5:1)));
   let hd=.1;if(p.hunger<30)hd+=.15;if(p.clean<30)hd+=.08;if(p.energy<15)hd+=.06;if(p.sick)hd+=.15;
   if(h==='floor')hd+=S.dirt.filter(d=>d.room===p.room).length*.02;
@@ -780,8 +783,9 @@ function decay(p,gm){
   hd*=tm(p,'happyDecay')*rate(p,'hp');
   if(S.ev)hd*=BAL.AWAY_HAPPY; // while the game is closed pets miss you, but gently
   if(!sl)p.happy=clamp(p.happy-gm*hd);
-  if(p.clean<15&&!p.sick&&!sl){p.sickAcc+=gm;if(p.sickAcc>BAL.SICK_AFTER){p.sick=true;p.sickAcc=0;
-    if(S.ev)S.ev.push({k:'sick',p});else say(`${p.name} hastalandı! Uzun süre kirli kaldı. Mağazadan ilaç alalım, ben veririm.`,{urgent:true});}}
+  if(S.ev&&p._fl){p.hunger=Math.max(p.hunger,p._fl.h);p.happy=Math.max(p.happy,p._fl.hp);p.clean=Math.max(p.clean,p._fl.c);} // the away floor
+  if(p.clean<15&&!p.sick&&!sl&&!S.ev){p.sickAcc+=gm;if(p.sickAcc>BAL.SICK_AFTER){p.sick=true;p.sickAcc=0;
+    say(`${p.name} hastalandı! Uzun süre kirli kaldı. Mağazadan ilaç alalım, ben veririm.`,{urgent:true});}}
   else if(p.clean>=15)p.sickAcc=Math.max(0,p.sickAcc-gm);
   const bad=p.happy<25&&(p.hunger<25||p.clean<25||p.sick);
   p.neglect=bad?p.neglect+gm:Math.max(0,p.neglect-gm*3);
@@ -2723,11 +2727,11 @@ function quietShift(at,earlier){const d=new Date(at),h=d.getHours();
 function forecast(mins){
   const real=S,out={};let copy;try{copy=JSON.parse(saveJSON());}catch(e){return out;}
   S=copy;S.snd=false;S.ev=[];const t0=Date.now();
-  try{S.pets.forEach(p=>{p.warnSeen=true;out[p.id]={name:p.name};});
+  try{S.pets.forEach(p=>{p.warnSeen=true;out[p.id]={name:p.name};p._fl={h:Math.min(p.hunger,BAL.AWAY_FLOOR),hp:Math.min(p.happy,BAL.AWAY_FLOOR),c:Math.min(p.clean,BAL.AWAY_FLOOR)};});
     let t=0;while(t<mins){const st=Math.min(BAL.CATCHUP_STEP,mins-t);S.pets.forEach(p=>{p.warnSeen=true;});simGame(st);S.pets.forEach(offlineBrain);t+=st;const at=t0+t*60000;
       S.pets.forEach(p=>{const o=out[p.id];if(!o)return;
         if(p.state==='lost'&&!o.wanderAt)o.wanderAt=at;
-        if(alive(p)&&!o.hungryAt&&p.hunger<25&&!S.bowls[p.id])o.hungryAt=at;});}}
+        if(alive(p)&&!o.hungryAt&&p.hunger<BAL.AWAY_FLOOR+5&&!S.bowls[p.id])o.hungryAt=at;});}}
   catch(e){}
   S=real;return out;}
 function planNotifs(now){
@@ -2872,6 +2876,7 @@ function catchUp(){
   if(S.tut<99||away<=3){S.gm+=away;return null;}
   const t0=now-away*60000,coins0=S.coins,food0=S.food;S.ev=[];S.sitN=0;
   normalizePets();
+  const FL=BAL.AWAY_FLOOR;S.pets.forEach(p=>{p._fl={h:Math.min(p.hunger,FL),hp:Math.min(p.happy,FL),c:Math.min(p.clean,FL)};});
   const simM=Math.min(BAL.CATCHUP_SIM_MAX,away);let t=0;
   while(t<simM){const st=Math.min(BAL.CATCHUP_STEP,simM-t);const at=t0+t*60000;
     S.pets.forEach(p=>{if(p.notifWarnAt&&S.notif&&at>=p.notifWarnAt)p.warnSeen=true;});
@@ -2880,22 +2885,29 @@ function catchUp(){
   if(rest>0){S.gm+=rest;S.pets.forEach(p=>{if(p.state==='lost'){p.lostLeft-=rest;p.searchCD=0;if(p.lostLeft<=0)comeHome(p,'neighbor');}});}
   S.coins=Math.min(S.coins,coins0+BAL.OFFLINE_COINS_MAX);
   const ev=S.ev,sat=S.sitN;delete S.ev;delete S.sitN;
-  S.pets.forEach(p=>{p.notifWarnAt=0;});
+  S.pets.forEach(p=>{p.notifWarnAt=0;delete p._fl;});
   normalizePets();
   return welcomeMsgs(away,ev,sat,food0);
 }
+// What to do first when you come back: one short line for the pet that needs it most (sick, then hungry, dirty, sad).
+function firstCare(ps){
+  const c=[];ps.forEach(p=>{if(p.sick)c.push([0,p,p.name+' hasta görünüyor, '+(S.meds>0?"önce İlaç ver'e bas.":"önce mağazadan ilaç alalım.")]);
+    if(p.hunger<35)c.push([1+p.hunger/100,p,`${p.name} acıkmış, önce Besle'ye bas.`]);
+    if(p.clean<30)c.push([2+p.clean/100,p,`${p.name} kirlenmiş, önce Yıka'ya bas.`]);
+    if(p.happy<35)c.push([3+p.happy/100,p,`${p.name} seni özlemiş, önce Oyna'ya bas.`]);});
+  return c.length?c.sort((a,b)=>a[0]-b[0])[0].slice(1):null;}
 // Welcome back: bad news first (with what to do), then good news. "Herkes iyi görünüyor" only when nothing bad happened.
 function welcomeMsgs(away,ev,sat){
-  const out=[],nm=e=>e.p.name,gone=ev.filter(e=>(e.k==='run'||e.k==='shelter')&&e.p.state==='lost'),back=ev.filter(e=>e.k==='back'&&alive(e.p)),sick=ev.filter(e=>e.k==='sick'&&e.p.sick&&alive(e.p));
-  const warn=S.pets.filter(p=>alive(p)&&p.neglect>neglectLimit(p)*BAL.WARN1&&!sick.some(e=>e.p===p));
-  const needy=S.pets.filter(p=>alive(p)&&!warn.includes(p)&&!sick.some(e=>e.p===p)&&(p.hunger<35||p.happy<35||p.clean<30||p.sick));
-  const bad=gone.length||warn.length||sick.length;
+  const out=[],nm=e=>e.p.name,gone=ev.filter(e=>(e.k==='run'||e.k==='shelter')&&e.p.state==='lost'),back=ev.filter(e=>e.k==='back'&&alive(e.p));
+  const warn=S.pets.filter(p=>alive(p)&&p.neglect>neglectLimit(p)*BAL.WARN1);
+  const needy=S.pets.filter(p=>alive(p)&&!warn.includes(p)&&(p.hunger<35||p.happy<35||p.clean<30||p.sick));
+  const bad=gone.length||warn.length;
   out.push({text:tr(`Tekrar hoş geldin! Sen yokken ${fmtAway(away)} geçti.`)+(bad||needy.length||S.pets.some(p=>p.state==='lost')?'':' '+tr('Herkes iyi görünüyor.')),raw:true});
   gone.forEach(e=>out.push({text:e.k==='shelter'?`${nm(e)} için bakımevinden yardım istedim, orada iyi bakılıyor. Panelden ücretsiz geri getirebilirsin.`:
     `${nm(e)} dolaşmaya çıktı! Merak etme, birlikte bulacağız: panelde "Mahallede ara"ya bas. Bulamazsak komşular onu yarın getirir.`,urgent:false}));
   warn.forEach(p=>out.push({text:`${p.name} seni çok özledi ve biraz üzgün. Ona mama koyup biraz sevgi verelim mi?`,onShow:()=>{p.warnSeen=true;}}));
-  sick.forEach(e=>out.push({text:`${nm(e)} hastalanmış. Mağazadan ilaç alırsak ben veririm.`,onShow:()=>{if(e.p.neglect>neglectLimit(e.p)*BAL.WARN1)e.p.warnSeen=true;}}));
-  if(needy.length)out.push({text:tr(`${needy.map(p=>p.name).join(', ')} ilgini bekliyor.`),raw:true});
+  if(needy.length){const [fp,ft]=firstCare(needy),rest=needy.filter(p=>p!==fp);out.push({text:ft});
+    if(rest.length)out.push({text:tr(`${rest.map(p=>p.name).join(', ')} ilgini bekliyor.`),raw:true});}
   back.forEach(e=>out.push({text:isBox(hab(e.p))?`İyi haber: bakımevi ${ek(nm(e),'ı')} eve getirdi!`:`İyi haber: komşumuz ${ek(nm(e),'ı')} eve getirdi!`}));
   if(sat>0)out.push({text:`Sen yokken mama kaplarını ${sat} kez doldurdum.`});
   if(gone.length){const g=gone[0].p;S.sel=g.id;}

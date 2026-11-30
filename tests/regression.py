@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Paty regression tests for the playtest fixes (offline catch-up, wandering off, search on touch, exploits, parental gate,
+"""Paty regression tests for the playtest fixes (offline catch-up, wandering off, search on touch, exploits, no parental gate,
 test panel, saves). Runs the web build (index.html) in Chrome with mobile emulation and real touch events.
 Usage: python3 tests/regression.py [filter]      (needs: pip install playwright; Chrome at /usr/bin/google-chrome)"""
 import re, json, pathlib, random, sys, time
@@ -183,10 +183,11 @@ def t_days(b):
     ok(all(p['st'] != 'lost' for p in st), '3 days, never warned: nobody wanders off %s' % st)
     ok(any('3 gün' in l for l in lines), '3 days: welcome shows "3 gün": %s' % lines[:1])
     ok(not any('Herkes iyi görünüyor' in l for l in lines), '3 days: no "Herkes iyi görünüyor"')
-    ok(any('özledi' in l or 'hastalanmış' in l for l in lines), '3 days: a kind warning is shown %s' % [l[:50] for l in lines])
+    ok(any('özledi' in l or 'özlemiş' in l or 'önce' in l for l in lines), '3 days: a kind "what to do first" line is shown %s' % [l[:50] for l in lines])
     ok(all(p['neg'] <= p['lim'] * 0.9 + 1 for p in st), '3 days: neglect held below the limit after return')
     ok(all(p['ws'] for p in st if p['neg'] > p['lim'] * .5), '3 days: warning marked as seen once shown')
-    ok(not any('Yeni bir gün' in l for l in lines), '3 days: no "Yeni bir gün" celebration with bad news')
+    bad_news = any('özledi' in l or 'dolaşmaya çıktı' in l for l in lines)  # time away alone only leaves needs (floor), not bad news
+    ok(not (bad_news and any('Yeni bir gün' in l for l in lines)), '3 days: no "Yeni bir gün" celebration with bad news')
     g.close('days-unwarned')
     # warned before (in game), 3 days away: at most one pet wanders off (never the only one at home), message order: bad first
     pets = [pet('cat', 'Boncuk', warnSeen=True), pet('dog', 'Fındık', warnSeen=True)]
@@ -220,6 +221,22 @@ def t_days(b):
     g = Game(b, save([pet('cat', 'Boncuk', warnSeen=True)], hour=12, away_h=96, veteran=True, food=0))
     ok(g.S("S.pets[0].state!=='lost'"), 'only pet never wanders off (4 days, warned)')
     g.close('days-only')
+
+
+@test('days')
+def t_days_once(b):
+    # once a day (after school): 20 h away, food in stock, every habitat: hungry-ish at most, never sick or empty from time away alone
+    for away in (12, 20, 72):
+        pets = [pet('dog', 'Fındık'), pet('hamster', 'Fıstık'), pet('fish', 'Nemo', trait='sakin'), pet('bird', 'Maviş', trait='sakin'), pet('turtle', 'Tosba', trait='sakin')]
+        g = Game(b, save(pets, hour=16, away_h=away, veteran=True, food=10, hiTs=NOW - int(away * H)))
+        st = g.ev("()=>__paty.S.pets.map(p=>({n:p.name,h:Math.round(p.hunger),hp:Math.round(p.happy),c:Math.round(p.clean),sick:p.sick,st:p.state}))")
+        ok(all(not p['sick'] and p['st'] != 'lost' for p in st), 'once a day, %d h away: nobody sick or out wandering %s' % (away, st))
+        ok(all(min(p['h'], p['hp'], p['c']) >= 25 for p in st), 'once a day, %d h away: no need below the away floor (25) %s' % (away, st))
+        if away == 20: ok(sum(p['h'] >= 35 for p in st) >= 3, 'once a day, 20 h away: Flix fed pets from the stock (bowls, feeders) %s' % st)
+        g.start(800); lines = g.all_lines()
+        if any(min(p['h'], p['hp']) < 35 or p['c'] < 30 for p in st):
+            ok(len(lines) > 1 and 'önce' in lines[1], 'once a day, %d h away: the line after the greeting says what to do first %s' % (away, [l[:60] for l in lines[:3]]))
+        g.close('days-once-%d' % away)
 
 
 @test('sleepclose')
@@ -1025,7 +1042,7 @@ def t_coins(b):
 
 
 
-TESTS = [t_suffix, t_night, t_days, t_sleepclose, t_careclose, t_bowl, t_search, t_kick, t_petspam, t_native, t_migration, t_gate, t_misc, t_notif, t_balance, t_interstitial, t_coins, t_furni]
+TESTS = [t_suffix, t_night, t_days, t_days_once, t_sleepclose, t_careclose, t_bowl, t_search, t_kick, t_petspam, t_native, t_migration, t_gate, t_misc, t_notif, t_balance, t_interstitial, t_coins, t_furni]
 TESTS += [t_minigames]  # MINI GAMES
 with sync_playwright() as pw:
     b = pw.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
