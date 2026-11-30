@@ -174,5 +174,4 @@ Oyun Türkçe (varsayılan), İngilizce, Arapça (sağdan sola), Fransızca, Alm
 
 ## Sonraki adımlar
 - Denge ayarları (ayrı dalda sürüyor). Arayüz değişirse ekran görüntülerini `appstore/tools/store_shoot.py` + `store_compose.py` ile yeniden çek.
-- Flix'in ipuçları (`TIPS`, `src/game.js`) `i18n_src.txt`'te yok: diğer dillerde Türkçe görünüyor, çevrilmeli.
 - Metinleri ve ekran görüntülerini App Store Connect'e yükle (`app/tools/asc_setup.py` / `asc_web.js`).
