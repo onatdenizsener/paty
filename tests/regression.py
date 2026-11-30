@@ -649,8 +649,9 @@ def t_furni(b):
     sv = save([pet('cat', 'Boncuk')], hour=12, veteran=True, coins=1000); sv['level'] = 5
     g = Game(b, sv); g.start(600); g.all_lines(); shop(g); g.shop_go('d:sofa')
     ok(g.ev("()=>!document.querySelector('#shopList [data-buy=\"d:tv\"]')") and not g.ev("()=>document.querySelector('#shopList [data-buy=\"d:sofa\"]').disabled"), 'furni: TV hidden at level 5 (locked), sofa open')
-    soon = g.ev("()=>{const e=document.querySelector('#shopList .soon');return e?e.textContent.trim():''}")
-    ok(soon.startswith('Yakında') and soon.count('Sv ') <= 2, 'shop: locked items are one compact "Yakında" line with at most 2 unlocks (%s)' % soon)
+    soon = g.ev("()=>[...document.querySelectorAll('#shopList .soon')].map(e=>e.textContent.trim())")
+    ok(len(soon) >= 1 and all(x.count('Sv ') == 1 for x in soon) and all(x.startswith(('Sonraki', 'Seviye atladıkça', 'Yakında')) for x in soon), 'shop: each section shows only its next unlock on one line (%s)' % soon)
+    ok(g.ev("()=>[...document.querySelectorAll('#shopList h3')].every(h=>h.nextElementSibling&&h.nextElementSibling.classList.contains('ssub')||h.querySelector('.ainfo')||['Mama ve bakım','Ücretsiz altın'].includes(h.textContent.trim()))"), 'shop: every section says what it is for')
     ok(not g.ev("()=>[...document.querySelectorAll('#shopList [data-buy]')].some(b=>/Sv \\d/.test(b.textContent))"), 'shop: no greyed "Sv N" lock cards')
     g.close('furni-gate')
     # a sulky cat hides behind the sofa, is still tappable, and two cuddles make up

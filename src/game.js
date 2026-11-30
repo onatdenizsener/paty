@@ -249,7 +249,7 @@ const TOYS={
 const DECOR={
  plant:{n:'Saksı çiçeği',room:'salon',lv:3,p:60,d:'Salona biraz yeşillik.'},
  shelf:{n:'Kitaplık',room:'salon',lv:8,p:150,d:'Flix\'in macera kitapları burada.'},
- sofa:{n:'Koltuk',room:'salon',lv:2,p:80,fur:1,d:'Dostlar üstünde kestirir. Küsen kedi arkasına saklanır!'},
+ sofa:{n:'Koltuk',room:'salon',lv:2,p:80,fur:1,d:'Dostlar üstünde kestirir. Mutsuz bir kedi arkasına saklanabilir.'},
  trophy:{n:'Flix kupası',room:'salon',lv:30,p:0,d:'30. seviyenin ödülü: usta bakıcı kupası!'},
  flowers:{n:'Çiçek tarhı',room:'bahce',lv:5,p:80,d:'Rengarenk çiçekler.'},
  pond:{n:'Süs havuzu',room:'bahce',lv:10,p:180,d:'Küçük bir havuz, kurbağalı.'},
@@ -1414,9 +1414,9 @@ function furAfter(t,dt){if(S._tvT>0)S._tvT-=dt;
   if(isNight())tvScreen(ctx,F.x+4,F.y+10,t,true);}
 const furIcon={};function furImg(k){if(!furIcon[k]){const F=FURN[k],c=document.createElement('canvas');c.width=F.w+6;c.height=F.h+12;const g=c.getContext('2d');
   FDRAW[k](g,2,9,1.2);if(FDRAW[k+'F'])FDRAW[k+'F'](g,2,9,1.2);const u=document.createElement('canvas');u.width=c.width*3;u.height=c.height*3;const ug=u.getContext('2d');ug.imageSmoothingEnabled=false;ug.drawImage(c,0,0,u.width,u.height);furIcon[k]=u.toDataURL();}return furIcon[k];}
-function furShop(soon){let h=shopSec('Mobilya','fur','Dostların mobilyaları kullanır: üstünde uyur, televizyon izler, tırmanır. Bir mobilyaya dokunursan seçili dostun oraya gider.');
+function furShop(soon){let h='';
   Object.entries(DECOR).filter(([k,d])=>d.fur).sort((x,y)=>x[1].lv-y[1].lv).forEach(([k,d])=>{const owned=S.decor.includes(k);
-    if(!owned&&S.level<d.lv){soon.push({lv:d.lv,n:d.n});return;}if(!owned&&!roomOpen(d.room))return;
+    if(!owned&&S.level<d.lv){if(roomOpen(d.room))soon.push({lv:d.lv,n:d.n});return;}if(!owned&&!roomOpen(d.room))return;
     h+=shopItem(furImg(k),d.n,`${d.d} (${ROOMS[d.room].n})`,d.p,'d:'+k,owned||S.coins<d.p,owned?'Evde':null);});
   return h;}
 if(!NATIVE)setTimeout(()=>{if(window.__paty)Object.assign(window.__paty,{FURN,FPREF,MOOD,moodStart,moodThink,furGo,furHide,furCoax,sulkWhy,onFur,tvOn,tvSwitch,furTap,furFixToys,furLift,updatePet,think,offlineBrain,normalizePets});},0);
@@ -1737,6 +1737,10 @@ const shInfo=new Set();
 function shopSec(title,k,note){return `<h3>${title}${note?` <button type="button" class="ainfo" data-sinfo="${k}" aria-expanded="${shInfo.has(k)}" aria-label="${tr('Bilgi')}">?</button>`:''}</h3>${note&&shInfo.has(k)?`<p class="afact">${note}</p>`:''}`;}
 function shopSoon(list){if(!list.length)return '';const L=list.sort((x,y)=>x.lv-y.lv).slice(0,2),g=L.length===2&&L[0].lv===L[1].lv;
   return `<p class="soon" data-noi18n><img src="${IC.lock}" alt=""> <span>${tr('Yakında')}: ${g?`${tr('Sv '+L[0].lv)} · ${tr(L[0].n)}, ${tr(L[1].n)}`:L.map(e=>`${tr('Sv '+e.lv)} · ${tr(e.n)}`).join(' · ')}</span></p>`;}
+// A shop section always says what it is for (one short line) and, when things are still locked, when they open.
+function shopBlock(title,sub,items,locked){if(!items&&!locked.length)return '';const L=locked.sort((x,y)=>x.lv-y.lv),f=L[0];
+  const nx=f?`<p class="soon" data-noi18n><img src="${IC.lock}" alt=""> <span>${items?tr('Sonraki'):tr('Seviye atladıkça açılır. İlki')}: ${tr('Sv '+f.lv)} · ${tr(f.n)}</span></p>`:'';
+  return `<h3>${title}</h3><p class="ssub">${sub}</p>${items}${nx}`;}
 function renderShop(){
   const L=document.getElementById('shopList');
   if(S.tut<99&&!S.toys.length&&S.pets.length)S.shopTab='items'; // the tutorial's free toy
@@ -1755,25 +1759,28 @@ function renderShop(){
     else{h+=shopSec('Dost spası','spa',`Köpüklü banyo ve tarak: dost tertemiz olur, ${Math.round(BAL.SPA_LAST/60)} saat ışıl ışıl parlar ve mutluluğu daha yavaş azalır.`);
       S.pets.filter(alive).forEach(p=>{const cd=spaLeft(p);h+=shopItem(pIcon(p,false),`<span data-noi18n>${esc(p.name)}</span>`,cd>0?`Tekrar spa: ${fmtH(cd)}`:spaOn(p)?'Işıl ışıl!':'Spaya hazır',BAL.SPA_PRICE,'spa:'+p.id,cd>0||S.coins<BAL.SPA_PRICE,cd>0?fmtH(cd):null);});}
   }else if(tab==='items'){
-    h+='<h3>Oyuncaklar</h3>';
-    Object.entries(TOYS).sort((x,y)=>x[1].lv-y[1].lv).forEach(([id,t])=>{const owned=S.toys.some(x=>x.id===id);if(S.level<t.lv&&!owned){soon.push({lv:t.lv,n:t.n});return;}
+    let ti='',tl=[];
+    Object.entries(TOYS).sort((x,y)=>x[1].lv-y[1].lv).forEach(([id,t])=>{const owned=S.toys.some(x=>x.id===id);if(S.level<t.lv&&!owned){tl.push({lv:t.lv,n:t.n});return;}
       const who=t.likes==='floor'?tr('Tüm yer dostları'):t.likes.map(k=>tr(SP[k].n)).join(', ');
-      const free=tutFreeToy(id);h+=shopItem(url(SPR[id],MAPS[id],4,1),t.n,`${t.d} Sevenler: ${who}.`,t.p,id,owned||(!free&&S.coins<t.p),owned?'Evde':free?'Hediye':null);});
-    h+=furShop(soon);
-    h+=shopSec('Dekor','decor','Odadaki her dekor, oradaki dostların mutluluğunu daha yavaş azaltır.');
+      const free=tutFreeToy(id);ti+=shopItem(url(SPR[id],MAPS[id],4,1),t.n,`${t.d} Sevenler: ${who}.`,t.p,id,owned||(!free&&S.coins<t.p),owned?'Evde':free?'Hediye':null);});
+    h+=shopBlock('Oyuncaklar','Dostların onlarla oynar, daha mutlu olur.',ti,tl);
+    const fl=[],fi=furShop(fl);h+=shopBlock('Mobilya','Dostların üstünde uyur, TV izler, tırmanır.',fi,fl);
+    let di='',dl=[];
     Object.entries(DECOR).filter(([k,d])=>!d.fur&&(d.p>0||S.decor.includes(k))).sort((x,y)=>x[1].lv-y[1].lv).forEach(([k,d])=>{const owned=S.decor.includes(k);
-      if(!owned&&S.level<d.lv){soon.push({lv:d.lv,n:d.n});return;}if(!owned&&!roomOpen(d.room))return;
-      h+=shopItem(decorImg(k),d.n,`${d.d} (${ROOMS[d.room].n})`,d.p,'d:'+k,owned||S.coins<d.p,owned?'Evde':null);});
-    h+=shopSec('Duvar kâğıdı ve zemin','wall','Bir kez alırsın, istediğin zaman ücretsiz değiştirirsin.');
-    Object.keys(WALLS).filter(roomOpen).forEach(r=>WALLS[r].forEach(w=>{const own=wallOwned(w),on=wallOf(r).id===w.id;if(S.level<w.lv&&!own){soon.push({lv:w.lv,n:w.n});return;}
-      h+=shopItem(wallImg(w),w.n,`${ROOMS[r].n}${w.g?' · '+tr('Özel'):''}`,w.p||0,'w:'+w.id,on||(!own&&(w.g?(S.gems||0)<w.g:S.coins<w.p)),on?'Seçili':own?'Kullan':w.g?gemLbl('w:'+w.id,w.g):null);}));
-    let rh='';
+      if(!owned&&S.level<d.lv){if(roomOpen(d.room))dl.push({lv:d.lv,n:d.n});return;}if(!owned&&!roomOpen(d.room))return;
+      di+=shopItem(decorImg(k),d.n,`${d.d} (${ROOMS[d.room].n})`,d.p,'d:'+k,owned||S.coins<d.p,owned?'Evde':null);});
+    h+=shopBlock('Dekor','Odayı güzelleştirir, dostların daha mutlu kalır.',di,dl);
+    let wi='',wl=[];
+    Object.keys(WALLS).filter(roomOpen).forEach(r=>WALLS[r].forEach(w=>{const own=wallOwned(w),on=wallOf(r).id===w.id;if(S.level<w.lv&&!own){wl.push({lv:w.lv,n:w.n});return;}
+      wi+=shopItem(wallImg(w),w.n,`${ROOMS[r].n}${w.g?' · '+tr('Özel'):''}`,w.p||0,'w:'+w.id,on||(!own&&(w.g?(S.gems||0)<w.g:S.coins<w.p)),on?'Seçili':own?'Kullan':w.g?gemLbl('w:'+w.id,w.g):null);}));
+    h+=shopBlock('Duvar kâğıdı ve zemin','Bir kez al, istediğin zaman ücretsiz değiştir.',wi,wl);
+    let rh='',rl=[];
     [['garden','bahce',IC.house,'Dostlar odalar arasında gezer; köpek, tavşan ve tilki bahçede kazı yapar.',BAL.GARDEN_GEMS],['attic','cati',IC.starI,'Evde 2 dost daha yer açar. Dostlar orada daha hızlı dinlenir, gece kuşları bayılır. Yıldız Avı oyunu açılır.',BAL.ATTIC_GEMS]].forEach(([k,r,ic,d,g])=>{
-      const own=k==='garden'?S.garden:S.attic;if(!own&&S.level<ROOMS[r].lv){soon.push({lv:ROOMS[r].lv,n:ROOMS[r].n});return;}
+      const own=k==='garden'?S.garden:S.attic;if(!own&&S.level<ROOMS[r].lv){rl.push({lv:ROOMS[r].lv,n:ROOMS[r].n});return;}
       rh+=shopItem(ic,ROOMS[r].n,d,ROOMS[r].p,k,own||S.coins<ROOMS[r].p,own?'Senin':null);
       // the same room at once with gems; gem purchases ask "Emin misin?" first
       if(!own)rh+=shopItem(ic,`${ROOMS[r].n}: hemen aç`,'Altın biriktirmeden, elmasla hemen açılır.',0,k+'_g',(S.gems||0)<g,gemLbl(k+'_g',g));});
-    if(rh)h+='<h3>Odalar</h3>'+rh;
+    h+=shopBlock('Odalar','Yeni odalar dostlarına yer ve yeni oyunlar açar.',rh,rl);
   }else if(tab==='friends'){
     const n=S.pets.filter(home).length,mx=maxPets();
     if(S.level<2&&S.pets.length>0)soon.push({lv:2,n:'Barınak'});
