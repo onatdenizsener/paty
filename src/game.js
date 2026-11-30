@@ -2270,6 +2270,378 @@ stc.addEventListener('pointerdown',ev=>{if(!ST)return;ev.preventDefault();
   ST.tx=clamp(starPos(ev),10,150);});
 stc.addEventListener('pointermove',ev=>{if(!ST||ST.st!=='play')return;if(ev.pointerType==='mouse'&&!ev.buttons)return;ST.tx=clamp(starPos(ev),10,150);});
 
+// ================= MINI GAMES: pet games (Mama Yağmuru, Saklambaç, Numara Zamanı) =================
+// Three short one-thumb games played WITH a pet (the one selected in the panel): reflex (catch), attention/memory
+// (hide & seek) and timing (tricks to a beat). They share the daily mini-game coin budget (gameCoins, BAL.GAME_COIN_DAY),
+// give a little XP, and the pet that played gets happiness and bond (bond only for its first MG.BOND_ROUNDS rounds a day).
+// Interstitial: exactly like Flix Topu / Yıldız Avı, maybeInterstitial() when the dialog is closed after a played round.
+// Kids with slow reactions (~300 ms) can score: items fall slowly, hidden pets peek out after a while, the timing window
+// is wide on the late side. Mashing loses: wrong taps cost a heart / break the combo and lock input for a moment.
+const MG={ROUND_MAX:40,BOND_ROUNDS:3,ENERGY:4,HAPPY:6,MIN_ENERGY:12,
+  TREAT_T:45,TREAT_SPD:80,HIDE_T:60,HIDE_LIVES:3,HIDE_LOCK:550,HIDE_PEEK:5,HIDE_TAP_CD:250,
+  TRICK_T:45,TRICK_EARLY:.3,TRICK_LATE:.45,TRICK_PERFECT:.15,TRICK_LOCK:.35};
+const MG_GAMES=[
+  {id:'treat',n:'Mama Yağmuru',lv:3,d:'Dostun gökten yağan mamaları yakalasın. Sevmediği yiyeceklerden kaç!',cx:.7,xpd:4,bmax:3,bdiv:15,ck:'mgTreat',
+    how:'Parmağını sağa sola kaydır, dostun mamaları yakalasın! Sevmediği yiyeceklerden kaç.'},
+  {id:'hide',n:'Saklambaç',lv:7,d:'Dostların eşyaların arkasına saklanır. İyi izle, nerede olduklarını bul!',cx:1,xpd:3,bmax:3,bdiv:10,ck:'mgHide',
+    how:'Dostun saklanırken iyi izle, sonra saklandığı eşyaya dokun!'},
+  {id:'trick',n:'Numara Zamanı',lv:15,d:'Simge halkaya gelince aynı numaraya dokun. Dostun numara öğrenir!',cx:.6,xpd:4,bmax:5,bdiv:12,ck:'mgTrick',
+    how:'Simge halkaya gelince aynı numaranın düğmesine dokun!'}];
+function mgS(){let m=S.mg;if(!m||typeof m!=='object'||Array.isArray(m))m=S.mg={};
+  m.best=Object.assign({treat:0,hide:0,trick:0},m.best&&typeof m.best==='object'?m.best:{});
+  MG_GAMES.forEach(g=>{m.best[g.id]=Math.max(0,num(m.best[g.id],0));});
+  if(m.day!==dayIdx()||!m.bond||typeof m.bond!=='object'){m.day=dayIdx();m.bond={};}return m;}
+const mgOk=p=>!!p&&alive(p);
+const mgTired=p=>p.energy<MG.MIN_ENERGY;
+function mgPet(){const s=sel();if(mgOk(s))return s;return S.pets.find(mgOk)||null;}
+// pixel helpers: shapes are written with fill letters only, the dark outline is added automatically
+function mgOut(rows){const H=rows.length+2,W=rows[0].length+2,g=[...Array(H)].map(()=>Array(W).fill('.'));
+  rows.forEach((r,y)=>[...r].forEach((ch,x)=>{if(ch!=='.')g[y+1][x+1]=ch;}));const o=g.map(r=>r.slice());
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(g[y][x]==='.'&&[[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,-1],[1,-1],[-1,1]].some(([a,b])=>g[y+b]&&g[y+b][x+a]&&g[y+b][x+a]!=='.'))o[y][x]='k';
+  return o.map(r=>r.join(''));}
+const MGK='#1a1c2c';
+const MG_FOOD={
+  kib:{r:[".bb.","bddb","bddb",".bb."],m:{b:'#c08552',d:'#8b5a3c'}},
+  fish:{r:["..bbb...",".bbbbb.b","bebbbbbb",".bbbbb.b","..bbb..."],m:{b:'#41a6f6',e:MGK}},
+  bone:{r:["ww...ww",".wwwww.","ww...ww"],m:{w:'#f4f4f4'}},
+  seed:{r:[".d.","dwd","dwd","dwd",".d."],m:{d:'#333c57',w:'#c2d3dd'}},
+  carrot:{r:["g..g",".gg.","oooo","oooo",".oo.",".oo.","..o."],m:{g:'#38b764',o:'#ef7d57'}},
+  nut:{r:["..c.","cccc","nnnn","nnnn",".nn."],m:{c:'#8b5a3c',n:'#d9a066'}},
+  bug:{r:["a...a",".a.a.",".ggg.","ggggg",".ggg."],m:{a:'#333c57',g:'#a7f070'}},
+  flake:{r:["yy..","yyy.",".yyy","..yy"],m:{y:'#ffcd75'}},
+  leaf:{r:[".ll.","llll","lgll","llgl",".lg.","..g."],m:{l:'#a7f070',g:'#38b764'}},
+  berry:{r:["..g.",".rr.","rrrr","rwrr",".rr."],m:{g:'#38b764',r:'#b13e53',w:'#f4f4f4'}},
+  cucumber:{r:[".gdgdg.","gdgdgdg",".gdgdg."],m:{g:'#38b764',d:'#257179'}},
+  lemon:{r:["..y..",".yyy.","yywyy","yyyyy",".yyy.","..y.."],m:{y:'#ffcd75',w:'#fff2b0'}},
+  onion:{r:["..g..","..p..",".ppp.","pqpqp","pqpqp",".ppp."],m:{g:'#38b764',p:'#b55088',q:'#f29bb2'}},
+  pepper:{r:["...gg","...g.","..rr.",".rrr.","rrr..","rr..."],m:{g:'#38b764',r:'#e22511'}},
+  boot:{r:[".bb..",".bb..",".bb..",".bbb.","bbbbb","sssss"],m:{b:'#566c86',s:'#333c57'}}};
+Object.values(MG_FOOD).forEach(f=>{f.r=mgOut(f.r);f.m=Object.assign({k:MGK},f.m);});
+// what each species loves (2 points) and the food it does not like (avoid it)
+const MG_LIKE={cat:['fish','cucumber'],dog:['bone','lemon'],hamster:['seed','onion'],fish:['flake','boot'],bird:['seed','lemon'],rabbit:['carrot','onion'],
+  squirrel:['nut','lemon'],turtle:['leaf','pepper'],hedgehog:['bug','lemon'],fennec:['berry','onion'],tarantula:['bug','pepper'],snake:['bug','lemon'],
+  shark:['fish','boot'],chameleon:['bug','pepper'],owl:['bug','lemon'],axolotl:['bug','boot'],redpanda:['leaf','onion']};
+const MG_MARK={ok:mgOut(["......w",".....w.","w...w..",".w.w...","..w...."]),no:mgOut(["w...w",".w.w.","..w..",".w.w.","w...w"])};
+const MG_HAND=mgOut([".w.....",".w.....",".w.....",".wwwww.","wwwwwww","wwwwwww",".wwwww."]);
+const TRICKS=[
+  {id:'sit',n:'Otur',c:'#41a6f6',f:523,r:["...w...","...w...","...w...",".wwwww.","..www..","...w...",".......","wwwwwww"]},
+  {id:'jump',n:'Zıpla',c:'#a7f070',f:659,r:["...w...","..www..",".wwwww.","...w...","...w...","...w...",".......","wwwwwww"]},
+  {id:'spin',n:'Dön',c:'#ffcd75',f:784,r:["..wwww...",".w....w..","w....www.","w.....w..","w........","w.......w",".w.....w.","..wwwww.."]},
+  {id:'paw',n:'Pati ver',c:'#f29bb2',f:988,r:["..w.w..","..w.w..","w.....w","w.www.w","..www..",".wwwww.",".wwwww."]}];
+TRICKS.forEach(k=>{k.r=mgOut(k.r);k.ic=url(k.r,{k:MGK,w:'#f4f4f4'},4);});
+const MG_ICON={
+  treat:url(mgOut(["...b.....",".......b.","..b......","......b..",".........","wwwwwwwww",".rrrrrrr.","..rrrrr.."]),{k:MGK,b:'#c08552',w:'#ffcd75',r:'#b13e53'},4),
+  hide:url(mgOut(["..p...p..",".ppp.ppp.","ppppppppp","ccccccccc","cdddddddc","cdccdccdc","cdddddddc","ccccccccc"]),{k:MGK,p:'#c08552',c:'#d9a066',d:'#b5784a'},4),
+  trick:url(mgOut(["....y....","...yyy...","yyyyyyyyy",".yyyyyyy.","..yyyyy..",".yy...yy.","........."]),{k:MGK,y:'#ffcd75'},4)};
+// ---- dialog, canvas, styles
+const mgModal=mkModal('mMini',20);
+mgModal.querySelector('.box').innerHTML='<h2><span id="mgTitle">Mama Yağmuru</span> <button data-close>Kapat</button></h2><canvas id="mgc" width="160" height="120"></canvas><div class="mgbtns" id="mgBtns"></div><div class="hint" id="mgHint"></div>';
+const mgCss=document.createElement('style');
+mgCss.textContent='#mgc{width:100%;aspect-ratio:4/3;border:3px solid var(--ink);border-radius:4px;display:block;touch-action:none;cursor:pointer}'+
+  '.mgbtns{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px}.mgbtns:empty{display:none}'+
+  '.mgbtns button{min-height:66px;font-size:13px;padding:4px 2px;line-height:1.1;overflow-wrap:anywhere;justify-content:center;touch-action:none;user-select:none;-webkit-user-select:none}'+
+  '.mgbtns button img{width:30px;height:30px}.mgbtns button.demo{outline:4px solid var(--ink);outline-offset:2px}.mgbtns button.hit{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}'+
+  '#gameList h3:first-child{margin-top:0}.mgpet .d b{font-size:15px}#mgHint .mgb img{width:14px;height:14px;vertical-align:-2px}';
+document.head.appendChild(mgCss);
+const mgc=document.getElementById('mgc'),mgx=mgc.getContext('2d'),mgBtns=document.getElementById('mgBtns'),mgHintEl=document.getElementById('mgHint');
+mgx.imageSmoothingEnabled=false;
+mgc.setAttribute('role','img');mgc.setAttribute('aria-describedby','mgHint');mgHintEl.setAttribute('aria-live','polite');
+let MG_=null;
+const MQ=(x,y,w,h,col)=>{mgx.fillStyle=col;mgx.fillRect(Math.round(x),Math.round(y),w,h);};
+const mgRM=()=>!!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);
+const mgRTL=()=>LANG==='ar';
+// canvas text: translated, shrinks to fit, dark outline so it reads on any background
+function mgText(t,x,y,maxW,size,col){const c=mgx,f=LANG==='ar'?'-apple-system,"SF Arabic","Geeza Pro","Noto Sans Arabic",sans-serif':'"Pixelify Sans",monospace';
+  t=tr(t);c.save();c.textAlign='center';let s=size+(LANG==='ar'?2:0);do{c.font='bold '+s+'px '+f;if(c.measureText(t).width<=maxW)break;s-=.5;}while(s>6);
+  c.fillStyle=MGK;[[-1,0],[1,0],[0,-1],[0,1]].forEach(([a,b])=>c.fillText(t,x+a,y+b));c.fillStyle=col||'#f4f4f4';c.fillText(t,x,y);c.restore();}
+// pets are drawn from a cached 1x sprite canvas, so they can squash, stretch, flip and turn for tricks
+const MGSC={};
+function mgSprC(p,f){const coat=p.kind==='chameleon'?chamCoat(p):p.coat,key=p.kind+JSON.stringify(coat)+f;if(MGSC[key])return MGSC[key];
+  const s=petSpr(p,f),cv=document.createElement('canvas');cv.width=s.rows[0].length;cv.height=s.rows.length;drawSpr(cv.getContext('2d'),s.rows,s.map,0,0,false,1);return MGSC[key]=cv;}
+function mgK(p,hgt,maxW){const s=petSpr(p,'A');return Math.max(1,Math.min(Math.round(hgt/s.rows.length),Math.floor(maxW/s.rows[0].length)));}
+function mgPetDraw(p,f,x,yb,flip,k,o){o=o||{};const cv=mgSprC(p,f),w=cv.width*k,h=cv.height*k;const c=mgx;
+  c.save();c.translate(Math.round(x),Math.round(yb));if(o.rot)c.rotate(o.rot);c.scale((flip?-1:1)*(o.sx||1),o.sy||1);c.drawImage(cv,-w/2,-h,w,h);c.restore();return {w,h};}
+function mgShadow(x,y,w){MQ(x-w/2+2,y,Math.max(2,w-4),2,'rgba(26,28,44,.3)');}
+function mgFood(k,x,y,s){const f=MG_FOOD[k];drawSpr(mgx,f.r,f.m,x-f.r[0].length*s/2,y-f.r.length*s/2,false,s);}
+function mgMark(ok,x,y,s){const r=MG_MARK[ok?'ok':'no'];drawSpr(mgx,r,{k:MGK,w:ok?'#a7f070':'#f29bb2'},x-r[0].length*s/2,y-r.length*s/2,false,s);}
+function mgHand(x,y){drawSpr(mgx,MG_HAND,{k:MGK,w:'#f4f4f4'},x-3,y,false,1);}
+function mgHearts(n,max){for(let i=0;i<max;i++)drawSpr(mgx,i<n?SPR.heart:SPR.broken,{r:i<n?'#e22511':'#94b0c2'},4+i*9,3,false,1);}
+function mgTimeBar(k){MQ(119,3,37,6,MGK);MQ(120,4,35,4,'#333c57');MQ(120,4,Math.max(0,Math.min(1,k))*35,4,k<.2?'#ffcd75':'#73eff7');}
+function mgScore(v){mgText(String(v),80,11,60,11,'#f4f4f4');}
+function mgHud(m,k){MQ(0,0,160,12,'rgba(26,28,44,.55)');MQ(0,12,160,1,'rgba(26,28,44,.35)');mgScore(m.score);mgTimeBar(k);}
+// end of a round, on the canvas too: the score, a record badge, and how to play again
+function mgEndPanel(m){if(m.st!=='over')return;const a=Math.min(1,(m.t-m.endT)*3);mgx.globalAlpha=a;mgPanel(30,54);mgx.globalAlpha=1;
+  drawSpr(mgx,SPR.heart,{r:'#e22511'},40,40,false,2);drawSpr(mgx,SPR.heart,{r:'#e22511'},106,40,false,2);mgText(String(m.score),80,52,60,20,'#ffcd75');
+  if(m.res&&m.res.rec)mgText('YENİ REKOR!',80,66,120,9,'#a7f070');if(m.t-m.endT>1)mgText('Tekrar oynamak için dokun',80,78,124,8,'#f4f4f4');}
+function mgPanel(y,h){MQ(14,y,132,h,'rgba(26,28,44,.78)');MQ(14,y,132,1,'#f4f4f4');MQ(14,y+h-1,132,1,'#f4f4f4');}
+
+// ---- 1. Mama Yağmuru: a cloud rains food, the pet runs left/right under the finger and catches it (reflex)
+const MG_H={};
+MG_H.treat={
+  init(m){const L=MG_LIKE[m.p.kind]||MG_LIKE.cat;Object.assign(m,{left:MG.TREAT_T,x:80,tx:80,dir:1,items:[],spawn:.4,stun:0,combo:0,fav:L[0],bad:L[1],
+    water:hab(m.p)==='tank',k:mgK(m.p,28,44),cloud:80,demoT:0});},
+  down(m,x){m.tx=clamp(x,12,148);},move(m,x){m.tx=clamp(x,12,148);},
+  key(m,d){m.tx=clamp(m.x+d*28,12,148);},
+  tick(m,dt){const play=m.st==='play',prog=play?1-m.left/MG.TREAT_T:0;
+    m.cloud=80+Math.sin(m.t*(play?.8+prog*.6:.6))*52;
+    if(play){m.left-=dt;if(m.stun>0)m.stun-=dt;}
+    if(m.st==='ready'){const it=m.items.filter(i=>i.k!==m.bad).sort((a,b)=>b.y-a.y)[0];m.tx=it?it.x:80+Math.sin(m.t)*30;}
+    if(m.stun<=0&&m.st!=='over'){const d=m.tx-m.x,sp=MG.TREAT_SPD*dt;if(Math.abs(d)>.6)m.dir=d>0?1:-1;m.x+=Math.abs(d)<sp?d:Math.sign(d)*sp;m.moving=Math.abs(d)>.6;}else m.moving=false;
+    m.spawn-=dt;
+    if(m.spawn<=0&&(play?m.left>1.6:m.st==='ready')){
+      if(play){m.spawn=1.0-prog*.55;const r=Math.random(),k=r<.03?'heart':r<.18+prog*.17?m.bad:r<.5?m.fav:'kib';
+        m.items.push({x:clamp(m.cloud+(Math.random()-.5)*36,10,150),y:32,vy:26+prog*40+Math.random()*8,k});}
+      else{m.spawn=1.6;m.items.push({x:clamp(m.cloud,12,148),y:32,vy:24,k:Math.random()<.3?m.bad:'kib'});}}
+    const h=this.dims(m),top=104-h.h;
+    for(let i=m.items.length-1;i>=0;i--){const it=m.items[i];it.y+=it.vy*dt;
+      if(m.st!=='over'&&it.y>=top-2&&it.y<=top+10&&Math.abs(it.x-m.x)<h.w/2+3){m.items.splice(i,1);
+        if(!play)continue;
+        if(it.k===m.bad){if(m.stun<=0){m.stun=1;m.combo=0;blip(150,.18,'triangle',.06);haptic(40);m.fx.push({mark:'no',x:it.x,y:top-6,t:.8});}continue;}
+        const v=(it.k==='heart'?3:it.k==='kib'?1:2)+(m.combo>=10?1:0);m.combo++;m.score+=v;m.units++;
+        if(it.k==='heart')jingle([988,1318]);else blip(700+Math.min(700,m.combo*30),.05);
+        m.fx.push({s:'+'+v,x:it.x,y:top-4,t:.6});continue;}
+      if(it.y>124){if(play&&it.k!==m.bad&&it.k!=='heart')m.combo=0;m.items.splice(i,1);}}
+    if(play&&m.left<=0)mgEnd(m);},
+  dims(m){const cv=mgSprC(m.p,'A');return {w:cv.width*m.k,h:cv.height*m.k};},
+  draw(m){const w=m.water,t=m.t,rm=mgRM();
+    if(w){for(let y=0;y<120;y+=6)MQ(0,y,160,6,y<30?'#41a6f6':y<60?'#3b5dc9':y<90?'#29366f':'#262b5a');
+      if(!rm)for(let i=0;i<4;i++){const x=(i*47+t*6)%190-20;mgx.fillStyle='rgba(115,239,247,.10)';mgx.beginPath();mgx.moveTo(x,0);mgx.lineTo(x+12,0);mgx.lineTo(x+40,104);mgx.lineTo(x+24,104);mgx.fill();}
+      for(let i=0;i<10;i++){const bx=(i*37)%160,by=110-((t*(14+i%4*4)+i*23)%110);MQ(bx+Math.sin(t*2+i)*2,by,2,2,'#73eff7');}
+      MQ(0,104,160,16,'#d9a066');for(let i=0;i<30;i++)MQ((i*29)%160,106+(i*11)%12,2,1,'#ffcd75');
+      [[12,0],[148,1],[118,2]].forEach(([sx,j])=>{for(let y=0;y<22;y+=3)MQ(sx+Math.round(Math.sin(t*2+y*.4+j)*(rm?0:2)),104-y-3,3,3,j===1?'#257179':'#38b764');});
+      // the feeder boat on the surface
+      const cx=Math.round(m.cloud);MQ(0,22,160,2,'#73eff7');MQ(cx-13,17,26,6,MGK);MQ(cx-12,18,24,4,'#b13e53');MQ(cx-10,22,20,3,'#5d275d');MQ(cx-1,7,2,11,'#8b5a3c');MQ(cx+1,8,8,7,MGK);MQ(cx+1,9,7,5,'#f4f4f4');}
+    else{for(let y=0;y<104;y+=8)MQ(0,y,160,8,y<24?'#41a6f6':y<56?'#5fb8f8':'#73eff7');
+      MQ(0,78,160,26,'#a7f070');for(let x=0;x<160;x+=40){mgx.fillStyle='#38b764';mgx.beginPath();mgx.arc(x+20,84,26,Math.PI,0);mgx.fill();}
+      for(let x=4;x<160;x+=14){MQ(x,86,4,18,'#f4f4f4');MQ(x+1,84,2,2,'#f4f4f4');}MQ(0,92,160,2,'#c2d3dd');
+      MQ(0,104,160,16,'#38b764');for(let i=0;i<40;i++)MQ((i*37)%160,106+(i*23)%12,1,2,'#a7f070');MQ(0,104,160,1,'#257179');
+      // the smiling food cloud
+      const cx=Math.round(m.cloud),cy=24;mgx.fillStyle=MGK;[[0,0,10],[-10,3,8],[10,3,8],[-17,6,5],[17,6,5]].forEach(([a,b,r])=>{mgx.beginPath();mgx.arc(cx+a,cy+b,r+1,0,7);mgx.fill();});
+      mgx.fillStyle='#f4f4f4';[[0,0,10],[-10,3,8],[10,3,8],[-17,6,5],[17,6,5]].forEach(([a,b,r])=>{mgx.beginPath();mgx.arc(cx+a,cy+b,r,0,7);mgx.fill();});
+      MQ(cx-20,cy,40,2,'#c2d3dd');MQ(cx-5,cy-6,2,2,MGK);MQ(cx+3,cy-6,2,2,MGK);MQ(cx-3,cy-2,6,1,MGK);MQ(cx-4,cy-3,1,1,MGK);MQ(cx+3,cy-3,1,1,MGK);MQ(cx-8,cy-4,2,1,'#f29bb2');MQ(cx+6,cy-4,2,1,'#f29bb2');}
+    m.items.forEach(it=>{if(it.k==='heart')drawSpr(mgx,SPR.heart,{r:'#e22511'},it.x-3.5,it.y-3,false,2);else mgFood(it.k,it.x,it.y,2);});
+    const dz=m.stun>0,f=m.moving&&!dz?(Math.floor(t*8)%2?'B':'A'):'A',sx=dz&&!rm?Math.sin(t*40)*1.5:0,hop=m.st==='over'&&!rm?-Math.abs(Math.sin(t*6))*5:0,yb=(w?102+Math.round(Math.sin(t*3)):104)+hop;
+    const d=mgPetDraw(m.p,f,m.x+sx,yb,m.dir<0,m.k);if(!w)mgShadow(m.x,104,d.w);
+    if(dz)for(let i=0;i<3;i++){const a=t*5+i*2.1;MQ(m.x+Math.cos(a)*10,yb-d.h-4+Math.sin(a)*2,2,2,'#a7f070');}
+    m.fx.forEach(q=>{if(q.mark)mgMark(false,q.x,q.y,1);else mgText(q.s,q.x,q.y,30,9,'#ffcd75');});
+    if(m.st==='ready'){mgPanel(38,42);mgFood('kib',38,51,2);mgFood(m.fav,58,51,2);mgMark(true,76,51,1);mgFood(m.bad,104,51,2);mgMark(false,122,51,1);
+      mgText('Başlamak için dokun',80,73,124,11,'#ffcd75');mgHand(m.x-1,108);}
+    else{mgHud(m,m.left/MG.TREAT_T);if(m.combo>=10)mgText('×2',14,11,24,10,'#ffcd75');mgEndPanel(m);}}
+};
+
+// ---- 2. Saklambaç: pets hide behind things in the room; watch (they may swap places), then tap where they are (attention)
+const MG_SLOT=[[30,64],[80,64],[130,64],[30,106],[80,106],[130,106]];
+const MG_SPOTSETS={3:[3,4,5],4:[1,3,4,5],5:[0,2,3,4,5],6:[0,1,2,3,4,5]};
+const MG_OBJ=['sofa','plant','box','chair','basket','chest'];
+function mgObj(type,x,y,shake){x=Math.round(x+shake);y=Math.round(y);const Q=MQ;
+  if(type==='sofa'){Q(x-17,y-24,34,13,MGK);Q(x-16,y-23,32,11,'#b13e53');Q(x-12,y-21,11,8,'#c75468');Q(x+1,y-21,11,8,'#c75468');Q(x-18,y-14,36,12,MGK);Q(x-17,y-13,34,10,'#8e2f42');
+    Q(x-18,y-17,6,15,MGK);Q(x-17,y-16,4,13,'#b13e53');Q(x+12,y-17,6,15,MGK);Q(x+13,y-16,4,13,'#b13e53');Q(x-15,y-2,3,2,MGK);Q(x+12,y-2,3,2,MGK);}
+  else if(type==='plant'){Q(x-9,y-11,18,11,MGK);Q(x-8,y-10,16,9,'#c0532d');Q(x-8,y-10,16,2,'#ef7d57');
+    mgx.fillStyle=MGK;[[0,-22,9],[-8,-18,7],[8,-18,7],[-4,-27,6],[5,-27,6]].forEach(([a,b,r])=>{mgx.beginPath();mgx.arc(x+a,y+b,r+1,0,7);mgx.fill();});
+    mgx.fillStyle='#38b764';[[0,-22,9],[-8,-18,7],[8,-18,7],[-4,-27,6],[5,-27,6]].forEach(([a,b,r])=>{mgx.beginPath();mgx.arc(x+a,y+b,r,0,7);mgx.fill();});
+    [[-6,-22],[3,-26],[6,-17],[-2,-16],[-9,-15]].forEach(([a,b])=>Q(x+a,y+b,2,2,'#a7f070'));}
+  else if(type==='box'){Q(x-15,y-24,30,24,MGK);Q(x-14,y-23,28,22,'#d9a066');Q(x-14,y-23,28,4,'#b5784a');Q(x-1,y-23,2,22,'#b5784a');Q(x-18,y-27,8,5,MGK);Q(x-17,y-26,6,3,'#d9a066');Q(x+10,y-27,8,5,MGK);Q(x+11,y-26,6,3,'#d9a066');
+    Q(x-11,y-14,6,1,'#8b5a3c');Q(x-11,y-12,4,1,'#8b5a3c');}
+  else if(type==='chair'){Q(x-14,y-28,28,18,MGK);Q(x-13,y-27,26,16,'#3b5dc9');Q(x-10,y-25,20,12,'#41a6f6');Q(x-17,y-16,34,13,MGK);Q(x-16,y-15,32,11,'#29366f');Q(x-12,y-15,24,4,'#3b5dc9');
+    Q(x-17,y-20,6,17,MGK);Q(x-16,y-19,4,15,'#3b5dc9');Q(x+11,y-20,6,17,MGK);Q(x+12,y-19,4,15,'#3b5dc9');Q(x-14,y-3,2,3,MGK);Q(x+12,y-3,2,3,MGK);}
+  else if(type==='basket'){Q(x-12,y-30,10,8,MGK);Q(x-11,y-29,8,7,'#f29bb2');Q(x+2,y-28,9,6,MGK);Q(x+3,y-27,7,5,'#73eff7');
+    Q(x-15,y-23,30,23,MGK);Q(x-14,y-22,28,21,'#ffcd75');for(let yy=y-20;yy<y-2;yy+=4)for(let xx=x-13+((yy/4|0)%2)*3;xx<x+13;xx+=6)Q(xx,yy,3,2,'#d9a066');Q(x-16,y-24,32,3,MGK);Q(x-15,y-23,30,1,'#d9a066');}
+  else{Q(x-16,y-22,32,22,MGK);Q(x-15,y-21,30,20,'#8b5a3c');Q(x-15,y-21,30,6,'#a5694a');Q(x-16,y-16,32,1,MGK);Q(x-2,y-17,4,4,'#ffcd75');Q(x-1,y-16,2,2,'#8b5a3c');
+    [[-11,-9],[8,-7]].forEach(([a,b])=>{Q(x+a,y+b,3,1,'#ffcd75');Q(x+a+1,y+b-1,1,3,'#ffcd75');});}}
+MG_H.hide={
+  init(m){const others=S.pets.filter(q=>mgOk(q)&&q.id!==m.p.id);
+    Object.assign(m,{left:MG.HIDE_T,lives:MG.HIDE_LIVES,round:0,pets:[m.p].concat(others.sort(()=>Math.random()-.5)).slice(0,3),spots:[],ph:'idle',phT:0,seekT:0,miss:0,mash:0,
+      });m.ks=m.pets.map(q=>mgK(q,22,30));this.newRound(m,true);},
+  newRound(m,demo){m.round++;const r=demo?1:m.round,nS=r<=1?3:r<=3?4:r<=4?5:6,nH=Math.min(m.pets.length,r<=3?1:r<=5?2:3),swaps=r<=2?0:r<=4?1:Math.min(5,r-3);
+    const types=MG_OBJ.slice().sort(()=>Math.random()-.5);
+    m.spots=MG_SPOTSETS[nS].map((si,i)=>({x:MG_SLOT[si][0],y:MG_SLOT[si][1],type:types[i],pet:-1,found:false,shake:0}));
+    const order=m.spots.map((_,i)=>i).sort(()=>Math.random()-.5);for(let i=0;i<nH;i++)m.spots[order[i]].pet=i;
+    m.swaps=[];for(let i=0;i<swaps;i++){let a=Math.floor(Math.random()*nS),b=Math.floor(Math.random()*(nS-1));if(b>=a)b++;m.swaps.push([a,b]);}
+    m.swapDur=Math.max(.55,.85-r*.04);m.ph='show';m.phT=r<=1?2.2:1.5;m.seekT=0;m.miss=0;m.need=nH;},
+  start(m){m.round=0;m.score=0;this.newRound(m);},
+  down(m,x,y){const now=performance.now();
+    if(m.ph!=='seek'){m.mash++;if(m.mash>=2)m.watch=1.2;return;}
+    if(now<(m.lockT||0)||now-(m.lastTap||-1e9)<MG.HIDE_TAP_CD)return;m.lastTap=now;
+    const s=m.spots.find(q=>x>=q.x-19&&x<=q.x+19&&y>=q.y-32&&y<=q.y+4);if(!s)return;
+    if(s.pet>=0&&!s.found){s.found=true;s.pop=0;m.score++;m.units++;m.seekT=0;const q=m.pets[s.pet];jingle([659,880]);m.fx.push({s:'+1',x:s.x,y:s.y-34,t:.7});
+      if(m.spots.filter(z=>z.pet>=0&&!z.found).length===0){if(!m.miss){m.score++;m.fx.push({s:'+1',x:80,y:40,t:.9});}m.ph='done';m.phT=1.1;}return;}
+    if(s.found)return;
+    s.shake=.45;m.lives--;m.miss++;m.lockT=now+MG.HIDE_LOCK;blip(150,.15,'triangle',.06);haptic(30);m.fx.push({mark:'no',x:s.x,y:s.y-34,t:.7});
+    if(m.lives<=0)mgEnd(m);},
+  tick(m,dt){if(m.watch>0)m.watch-=dt;m.spots.forEach(s=>{if(s.shake>0)s.shake-=dt;if(s.found)s.pop+=dt;});
+    if(m.st==='over')return;
+    if(m.st==='ready'){m.phT-=dt;if(m.phT<=0){if(m.ph==='show'){m.ph='hide';m.phT=.6;}else if(m.ph==='hide'){m.ph='seek';m.phT=2.6;}else{m.spots.forEach(s=>{s.found=false;});m.ph='show';m.phT=1.6;}}return;}
+    m.phT-=dt;if(m.ph!=='done'){m.left-=dt;if(m.left<=0){mgEnd(m);return;}}
+    if(m.ph==='show'&&m.phT<=0){m.ph='hide';m.phT=.6;blip(440,.04);}
+    else if(m.ph==='hide'&&m.phT<=0){if(m.swaps.length){m.ph='swap';m.si=0;m.phT=m.swapDur;}else{m.ph='seek';}}
+    else if(m.ph==='swap'&&m.phT<=0){const [a,b]=m.swaps[m.si],A=m.spots[a],B=m.spots[b];[A.x,B.x]=[B.x,A.x];[A.y,B.y]=[B.y,A.y];blip(520,.03);
+      m.si++;if(m.si>=m.swaps.length){m.ph='seek';}else m.phT=m.swapDur;}
+    else if(m.ph==='seek')m.seekT+=dt;
+    else if(m.ph==='done'&&m.phT<=0)this.newRound(m);},
+  // where a spot is drawn now (during a swap the two things travel on arcs, one above, one below)
+  pos(m,i){const s=m.spots[i];if(m.ph!=='swap')return [s.x,s.y,0];const [a,b]=m.swaps[m.si];if(i!==a&&i!==b)return [s.x,s.y,0];
+    const o=m.spots[i===a?b:a],k=1-Math.max(0,m.phT)/m.swapDur,e=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2,arc=Math.sin(k*Math.PI)*(i===a?-10:10);
+    return [s.x+(o.x-s.x)*e,s.y+(o.y-s.y)*e+arc,i===a?-1:1];},
+  draw(m){const t=m.t,rm=mgRM(),w=typeof wallOf==='function'?wallOf('salon'):null;
+    if(w){drawWallPat(MQ,w,0,0,160,40);drawFloorPat(MQ,w,0,40,160,80,9);}else{MQ(0,0,160,40,'#ffe9d6');MQ(0,40,160,80,'#c08552');}
+    MQ(0,38,160,3,'#5d275d');MQ(0,41,160,1,'rgba(26,28,44,.25)');
+    const order=m.spots.map((s,i)=>i).sort((a,b)=>this.pos(m,a)[1]-this.pos(m,b)[1]||this.pos(m,a)[2]-this.pos(m,b)[2]);
+    order.forEach(i=>{const s=m.spots[i],[x,y]=this.pos(m,i),sh=s.shake>0&&!rm?Math.sin(t*50)*2:0,q=s.pet>=0?m.pets[s.pet]:null,k=q?m.ks[s.pet]:2;
+      MQ(x-15,y-1,30,3,'rgba(26,28,44,.25)');
+      // a pet pops up from behind its hiding place (show), ducks down (hide), peeks out after a while (seek), jumps up when found
+      if(q){const up=-22;let yb=null,xo=0,f='A';
+        if(s.found){yb=y+up-(rm?0:Math.abs(Math.sin((s.pop||0)*7))*4*((s.pop||0)<1.4?1:0));}
+        else if(m.ph==='show')yb=y+up-(rm?0:Math.abs(Math.sin(t*6+i))*2);
+        else if(m.ph==='hide'){const e=Math.min(1,1-Math.max(0,m.phT)/.6);yb=y+up*(1-e);}
+        else if(m.ph==='seek'&&(m.seekT>MG.HIDE_PEEK||(m.st==='ready'&&m.phT<1.6))){xo=13+(rm?0:Math.round(Math.sin(t*9)*1.5));yb=y-3;}
+        if(yb!=null)mgPetDraw(q,f,x+xo,yb,i%2===1,k);}
+      mgObj(s.type,x,y,sh);
+      if(q&&s.found&&s.pop<.8)drawSpr(mgx,SPR.heart,{r:'#e22511'},x-3,y-50-s.pop*12,false,1);});
+    if(m.st==='ready'&&m.ph==='seek'){const s=m.spots.find(z=>z.pet>=0);if(s)mgHand(s.x,s.y-10+(rm?0:Math.round(Math.sin(t*6)*2)));}
+    m.fx.forEach(q=>{if(q.mark)mgMark(false,q.x,q.y,1);else mgText(q.s,q.x,q.y,30,10,'#ffcd75');});
+    if(m.st==='ready'){mgPanel(2,22);mgText('Başlamak için dokun',80,17,124,11,'#ffcd75');return;}
+    mgHud(m,m.left/MG.HIDE_T);mgHearts(m.lives,MG.HIDE_LIVES);if(m.st==='over'){mgEndPanel(m);return;}
+    MQ(0,110,160,10,'rgba(26,28,44,.45)');
+    if(m.ph==='show'||m.ph==='hide'||m.ph==='swap')mgText(m.watch>0?'Önce izle!':'İyi izle!',80,118,120,9,'#ffcd75');
+    else if(m.ph==='seek')mgText(m.need>1?'Dostları bul!':'Dostunu bul!',80,118,120,9,'#f4f4f4');
+    else if(m.ph==='done')mgText('Buldun!',80,118,120,9,'#a7f070');}
+};
+
+// ---- 3. Numara Zamanı: trick cues glide toward the pet; tap the same trick when a cue reaches the ring (timing)
+MG_H.trick={
+  init(m){Object.assign(m,{left:MG.TRICK_T,cues:[],combo:0,anim:null,fb:null,lockT:-1,k:mgK(m.p,30,46),demo:{q:null,next:.6}});},
+  start(m){m.cues=[];m.combo=0;m.t0=m.t;m.nextHit=m.t+2.4;m.lastK=-1;m.same=0;m.anim=null;m.fb=null;},
+  RX:64,RY:56,SX:174,
+  xOf(m,q){const k=(q.hit-m.t)/(q.hit-q.spawn);return this.RX+k*(this.SX-this.RX);},
+  press(m,i){if(m.st==='ready'){mgStart();return;}if(m.st!=='play')return;const now=m.t;
+    if(now<m.lockT){return;}
+    let best=null;for(const q of m.cues){if(q.done)continue;const d=now-q.hit;if(d>=-MG.TRICK_EARLY&&d<=MG.TRICK_LATE){best=q;break;}if(-d>MG.TRICK_EARLY)break;}
+    if(!best){m.combo=0;m.lockT=now+MG.TRICK_LOCK;m.fb={s:'Erken!',t:.6,c:'#f29bb2'};m.anim={k:'no',t:0};blip(200,.08,'triangle',.05);return;}
+    best.done=true;
+    if(best.k!==i){best.res='x';m.combo=0;m.lockT=now+MG.TRICK_LOCK;m.fb={s:'Başka numara!',t:.7,c:'#f29bb2'};m.anim={k:'no',t:0};blip(200,.08,'triangle',.05);haptic(20);return;}
+    const perfect=Math.abs(now-best.hit)<=MG.TRICK_PERFECT;m.combo++;const v=(perfect?2:1)+(m.combo%5===0?1:0);m.score+=v;m.units++;best.res='ok';
+    m.fb={s:perfect?'Harika!':'İyi!',t:.6,c:perfect?'#ffcd75':'#a7f070'};m.anim={k:TRICKS[i].id,t:0};blip(TRICKS[i].f,.09);if(m.combo%5===0)jingle([784,988,1175]);
+    m.fx.push({s:'+'+v,x:this.RX,y:this.RY-14,t:.6});},
+  tick(m,dt){if(m.anim){m.anim.t+=dt;if(m.anim.t>.6)m.anim=null;}if(m.fb){m.fb.t-=dt;if(m.fb.t<=0)m.fb=null;}
+    if(m.st==='ready'){const d=m.demo;d.next-=dt;if(!d.q&&d.next<=0){d.q={spawn:m.t,hit:m.t+2,k:(d.n=(d.n||0)+1)%2,done:false};}
+      if(d.q&&m.t>=d.q.hit){m.anim={k:TRICKS[d.q.k].id,t:0};mgBtnFlash(d.q.k,'demo',450);d.q=null;d.next=.9;}return;}
+    if(m.st!=='play')return;
+    const el=m.t-m.t0,prog=Math.min(1,el/MG.TRICK_T),travel=2.6-prog*.5,iv=1.7-prog*.7,nk=el<12?2:el<26?3:4;
+    while(m.nextHit-travel<=m.t&&m.nextHit<=m.t0+MG.TRICK_T-.2){let k=Math.floor(Math.random()*nk);if(k===m.lastK&&++m.same>=2){k=(k+1)%nk;m.same=0;}else if(k!==m.lastK)m.same=0;m.lastK=k;
+      m.cues.push({spawn:m.nextHit-travel,hit:m.nextHit,k,done:false});m.nextHit+=iv*(.85+Math.random()*.3);}
+    m.cues.forEach(q=>{if(!q.done&&m.t-q.hit>MG.TRICK_LATE){q.done=true;q.res='miss';m.combo=0;m.fb={s:'Kaçtı',t:.6,c:'#94b0c2'};}});
+    m.cues=m.cues.filter(q=>m.t-q.hit<1.2);
+    m.left=Math.max(0,MG.TRICK_T-el);
+    if(el>=MG.TRICK_T+.6&&!m.cues.some(q=>!q.done))mgEnd(m);},
+  draw(m){const t=m.t,rm=mgRM(),X=x=>mgRTL()?160-x:x;
+    // stage: curtains, lights, wooden floor
+    MQ(0,0,160,120,'#5d275d');for(let x=0;x<160;x+=10){MQ(x,0,5,86,'#b13e53');MQ(x+5,0,2,86,'#8e2f42');}
+    for(let x=0;x<160;x+=16){MQ(x,0,16,6,'#ffcd75');MQ(x+6,6,4,3,'#ffcd75');}MQ(0,9,160,1,'#d9a066');
+    MQ(0,86,160,34,'#b5784a');for(let y=90;y<120;y+=6)MQ(0,y,160,1,'#8b5a3c');MQ(0,86,160,2,'#5a3a26');
+    mgx.fillStyle='rgba(255,242,176,.16)';mgx.beginPath();mgx.moveTo(X(30),0);mgx.lineTo(X(42),0);mgx.lineTo(X(62),104);mgx.lineTo(X(6),104);mgx.fill();
+    // track and ring
+    const RX=X(this.RX),RY=this.RY;MQ(Math.min(RX,X(160)),RY-1,Math.abs(X(160)-RX),3,'rgba(26,28,44,.45)');
+    for(let i=0;i<3;i++){const p=((t*.6+i/3)%1);MQ(X(this.RX+12+p*90),RY,3,1,'rgba(244,244,244,.5)');}
+    const pulse=m.cues.some(q=>!q.done&&Math.abs(q.hit-t)<.18)&&!rm;
+    mgx.strokeStyle=MGK;mgx.lineWidth=4;mgx.beginPath();mgx.arc(RX,RY,13,0,7);mgx.stroke();mgx.strokeStyle=pulse?'#fff2b0':'#f4f4f4';mgx.lineWidth=2;mgx.beginPath();mgx.arc(RX,RY,13,0,7);mgx.stroke();
+    // cues (the next one is drawn last, on top)
+    const list=m.st==='ready'?(m.demo.q?[m.demo.q]:[]):m.cues;
+    list.slice().reverse().forEach(q=>{if(q.done&&q.res==='ok')return;const x=X(this.xOf(m,q)),T=TRICKS[q.k],a=q.done?.4:1;if(x<-12||x>172)return;
+      mgx.globalAlpha=a;mgx.fillStyle=MGK;mgx.beginPath();mgx.arc(x,RY,10,0,7);mgx.fill();mgx.fillStyle=T.c;mgx.beginPath();mgx.arc(x,RY,9,0,7);mgx.fill();
+      drawSpr(mgx,T.r,{k:MGK,w:'#f4f4f4'},x-T.r[0].length/2-.5,RY-T.r.length/2,false,1);mgx.globalAlpha=1;});
+    // the pet on a little stand, doing the trick
+    const px=X(32),k=m.k;MQ(px-18,86,36,6,MGK);MQ(px-17,86,34,4,'#ffcd75');MQ(px-17,90,34,1,'#d9a066');
+    const an=m.anim,e=an?an.t/.6:0;let o={},yb=86,f='A',flip=mgRTL();
+    if(an){if(an.k==='sit'){o.sy=1-Math.sin(e*Math.PI)*.28;o.sx=1+Math.sin(e*Math.PI)*.12;}
+      else if(an.k==='jump'){yb-=Math.sin(e*Math.PI)*22;o.sy=e<.15?.85:1.06;}
+      else if(an.k==='spin'){if(rm)flip=e>.5?!flip:flip;else o.sx=Math.cos(e*Math.PI*4);}
+      else if(an.k==='paw'){o.rot=(flip?1:-1)*Math.sin(e*Math.PI)*.3;}
+      else if(an.k==='no')o.rot=rm?0:Math.sin(e*Math.PI*6)*.08;}
+    mgShadow(px,86,30);const d=mgPetDraw(m.p,f,px,yb,flip,k,o);
+    if(an&&an.k==='paw'&&e<.8)drawSpr(mgx,SPR.heart,{r:'#e22511'},X(48)-3,64-e*10,false,1);
+    if(an&&an.k==='no'){mgText('?',px,yb-d.h-4,20,12,'#f4f4f4');}
+    if(an&&an.k!=='no'&&!rm)for(let i=0;i<4;i++){const a=i*1.57+e*3;MQ(px+Math.cos(a)*(14+e*10),yb-d.h/2+Math.sin(a)*(10+e*6),2,2,'#ffcd75');}
+    // the audience in the front row (they bounce on a good trick)
+    const cheer=m.fb&&(m.fb.c==='#ffcd75'||m.fb.c==='#a7f070')&&!rm;for(let i=0;i<9;i++){const hx=8+i*18,hy=112-(cheer&&(i%2===(Math.floor(t*8)%2))?3:0);
+      mgx.fillStyle=MGK;mgx.beginPath();mgx.arc(hx,hy,7,0,7);mgx.fill();MQ(hx-9,hy+3,18,10,MGK);if(i%3===0){MQ(hx-6,hy-9,3,4,MGK);MQ(hx+3,hy-9,3,4,MGK);}}
+    m.fx.forEach(q=>mgText(q.s,X(q.x),q.y,30,10,'#ffcd75'));
+    if(m.fb)mgText(m.fb.s,RX,RY+26,70,10,m.fb.c);
+    if(m.st==='ready'){mgPanel(14,22);mgText('Başlamak için dokun',80,29,124,11,'#ffcd75');return;}
+    mgHud(m,m.left/MG.TRICK_T);if(m.combo>=2)mgText(`Seri ${m.combo}`,mgRTL()?136:24,10,44,8,'#ffcd75');mgEndPanel(m);}
+};
+function mgBtnFlash(i,cls,ms){const b=mgBtns.querySelector(`[data-trick="${i}"]`);if(!b)return;b.classList.add(cls);setTimeout(()=>b.classList.remove(cls),ms);}
+
+// ---- flow: open, start, end, close
+function mgHint(main,extra){const m=MG_;mgHintEl.innerHTML=`<span>${esc(main)}</span>${extra||''}<br><small>${esc(gameCapText())}</small>`;}
+function mgReadyHint(){const m=MG_;mgHint(m.g.how,` <span>${esc(`Rekorun: ${mgS().best[m.g.id]}`)}</span>`);}
+function mgOpen(id){const g=MG_GAMES.find(x=>x.id===id),p=mgPet();if(!g||!S||!S.started||S.tut<99||S.level<g.lv||!p||mgTired(p))return false;mgS();wake(p);
+  MG_={id,g,p,pid:p.id,st:'ready',t:0,score:0,units:0,fx:[],played:false};MG_H[id].init(MG_);
+  document.getElementById('mgTitle').textContent=g.n;mgc.setAttribute('aria-label',tr(g.n));
+  mgBtns.innerHTML=id==='trick'?TRICKS.map((k,i)=>`<button type="button" data-trick="${i}" style="background:${k.c}"><img src="${k.ic}" alt=""><span>${k.n}</span></button>`).join(''):'';
+  mgReadyHint();openM('mMini');blip(700,.04);return true;}
+function mgStart(){const m=MG_;if(!m||m.st!=='ready')return;m.st='play';m.played=true;m.score=0;m.units=0;m.fx=[];const H=MG_H[m.id];
+  if(m.id==='treat'){m.items=[];m.spawn=.5;m.left=MG.TREAT_T;m.combo=0;}if(H.start)H.start(m);blip(660,.05);
+  mgHint(m.g.how);}
+function mgReset(){const m=MG_;if(!m)return;Object.assign(m,{st:'ready',score:0,units:0,fx:[]});MG_H[m.id].init(m);mgReadyHint();}
+function mgEnd(m){if(m.st!=='play')return;m.st='over';m.endT=m.t;const g=m.g,mm=mgS(),p=S.pets.find(q=>q.id===m.pid);
+  const coins=gameCoins(Math.min(MG.ROUND_MAX,Math.round(m.score*g.cx)));S.coins+=coins;addXP(Math.min(15,Math.floor(m.score/g.xpd)));
+  let bd=0;if(p&&alive(p)){p.happy=clamp(p.happy+MG.HAPPY);p.energy=clamp(p.energy-MG.ENERGY,0,100);const used=mm.bond[p.id]||0;
+    if(m.score>0&&used<MG.BOND_ROUNDS){mm.bond[p.id]=used+1;bd=Math.min(g.bmax,1+Math.floor(m.score/g.bdiv));bond(p,bd);}}
+  S.c[g.ck]=(S.c[g.ck]||0)+m.units;S.c.mgRound=(S.c.mgRound||0)+1;
+  const rec=m.score>mm.best[g.id];if(rec)mm.best[g.id]=m.score;m.res={rec,coins,bd};jingle(rec?[784,988,1175,1568]:[659,784,988]);
+  const who=p?`<br><span class="mgb"><img src="${IC.heart}" alt=""> <b data-noi18n>${esc(p.name)}</b> · <span>${esc(bd?`Bağ +${bd}`:'Çok eğlendi!')}</span></span>`:'';
+  mgHint(`${m.score} puan! +${coins} altın.${rec?' YENİ REKOR!':''} Tekrar oynamak için dokun.`,who);refresh();save();}
+function mgClose(){if(!mgModal.classList.contains('open')&&!MG_)return;mgModal.classList.remove('open');const played=MG_&&MG_.played;MG_=null;mgBtns.innerHTML='';
+  if(played)maybeInterstitial();refresh();}
+mgModal.addEventListener('click',e=>{if(e.target===mgModal||(e.target.closest&&e.target.closest('[data-close]')))mgClose();});
+const mgPos=ev=>{const r=mgc.getBoundingClientRect();return {x:(ev.clientX-r.left)/r.width*160,y:(ev.clientY-r.top)/r.height*120};};
+mgc.addEventListener('pointerdown',ev=>{const m=MG_;if(!m)return;ev.preventDefault();
+  if(m.st==='ready'){mgStart();if(m.id==='treat')MG_H.treat.down(m,mgPos(ev).x);return;}
+  if(m.st==='over'){if(m.t-m.endT>1)mgReset();return;}
+  const P=mgPos(ev),H=MG_H[m.id];if(H.down)H.down(m,P.x,P.y);});
+mgc.addEventListener('pointermove',ev=>{const m=MG_;if(!m||m.st!=='play'||!MG_H[m.id].move)return;if(ev.pointerType==='mouse'&&!ev.buttons)return;MG_H[m.id].move(m,mgPos(ev).x);});
+// trick buttons react on touch-down (timing); keyboard / VoiceOver activation (a click without a touch) works too
+let mgPd=0;
+mgBtns.addEventListener('pointerdown',ev=>{const b=ev.target.closest('[data-trick]');if(!b||!MG_||MG_.id!=='trick')return;ev.preventDefault();mgPd=performance.now();
+  if(MG_.st==='over'){if(MG_.t-MG_.endT>1)mgReset();return;}b.classList.add('hit');setTimeout(()=>b.classList.remove('hit'),120);MG_H.trick.press(MG_,+b.dataset.trick);});
+mgBtns.addEventListener('click',ev=>{const b=ev.target.closest('[data-trick]');if(!b||!MG_||MG_.id!=='trick'||performance.now()-mgPd<700)return;
+  if(MG_.st==='over'){if(MG_.t-MG_.endT>1)mgReset();return;}MG_H.trick.press(MG_,+b.dataset.trick);});
+document.addEventListener('keydown',e=>{const m=MG_;if(!m||!mgModal.classList.contains('open'))return;
+  const onBox=e.target===document.body||e.target===mgModal.querySelector('.box');
+  if((e.key==='Enter'||e.key===' ')&&onBox){if(m.st==='ready'){e.preventDefault();mgStart();}else if(m.st==='over'&&m.t-m.endT>1){e.preventDefault();mgReset();}return;}
+  if(m.id==='treat'&&m.st==='play'&&(e.key==='ArrowLeft'||e.key==='ArrowRight')){e.preventDefault();MG_H.treat.key(m,e.key==='ArrowLeft'?-1:1);}});
+let mgLast=performance.now();
+(function mgLoop(now){const dt=Math.min(.1,Math.max(0,(now-mgLast)/1000));mgLast=now;
+  const m=MG_;if(m&&mgModal.classList.contains('open')){m.t+=dt;for(let i=m.fx.length-1;i>=0;i--){const q=m.fx[i];q.t-=dt;q.y-=18*dt;if(q.t<=0)m.fx.splice(i,1);}
+    MG_H[m.id].tick(m,dt);if(MG_===m){mgx.imageSmoothingEnabled=false;MG_H[m.id].draw(m);}}
+  requestAnimationFrame(mgLoop);})(mgLast);
+
+// ---- games menu: the pet games with lock level, record and the pet that will play (tap "Değiştir" to pick another)
+const renderGames0=renderGames;
+renderGames=function(){renderGames0();const list=document.getElementById('gameList'),note=list.querySelector('.note'),mm=mgS(),p=mgPet(),many=S.pets.filter(mgOk).length>1;
+  let h='<h3>Dost oyunları</h3>';
+  h+=p?`<div class="item mgpet"><img src="${pIcon(p,false)}" alt=""><div class="d"><small>Oynayacak dost</small><br><b data-noi18n>${esc(p.name)}</b>${mgTired(p)?'<br><small>Çok yorgun, önce biraz uyusun.</small>':''}</div>${many?'<button type="button" class="dark" data-mgpet="1">Değiştir</button>':''}</div>`
+    :'<p class="note">Dost oyunları için evde bir dost olmalı.</p>';
+  MG_GAMES.forEach(g=>{const lock=S.level<g.lv,dis=lock||!p||mgTired(p);
+    h+=`<div class="item"><img src="${MG_ICON[g.id]}" alt=""><div class="d"><b>${g.n}</b><br><small>${g.d}</small>${lock?`<br><small>${g.lv}. seviyede açılır.</small>`:`<br><small>Rekorun: ${mm.best[g.id]}</small>`}</div>`+
+      `<button type="button" data-mg="${g.id}" ${dis?'disabled':''}>${lock?lockLbl(g.lv):'Oyna'}</button></div>`;});
+  if(note)note.insertAdjacentHTML('beforebegin',h);else list.insertAdjacentHTML('beforeend',h);};
+document.getElementById('gameList').addEventListener('click',e=>{
+  if(e.target.closest('[data-mgpet]')){const L=S.pets.filter(mgOk),i=L.indexOf(mgPet()),n=L[(i+1)%L.length];if(n){S.sel=n.id;refresh();}renderGames();blip(700,.03);
+    const nb=document.querySelector('#gameList [data-mgpet]');if(nb)nb.focus();return;}
+  const b=e.target.closest('[data-mg]');if(!b||b.disabled)return;closeM('mGames');mgOpen(b.dataset.mg);});
+// ---- unlock table, achievements, weekly goals, a daily task
+const unlocksAt0=unlocksAt;
+unlocksAt=function(l){const u=unlocksAt0(l);MG_GAMES.forEach(g=>{if(g.lv===l)u.push(g.n);});return u;};
+ACH.push({id:'mgTreat',n:'Mama avcısı',t:'Mama Yağmuru\'nda tek seferde 50 puan',g:50,v:()=>mgS().best.treat,r:{c:60,g:5}},
+  {id:'mgHide',n:'Saklambaç şampiyonu',t:'Saklambaç\'ta tek seferde 30 puan',g:30,v:()=>mgS().best.hide,r:{c:70,g:5}},
+  {id:'mgTrick',n:'Numara yıldızı',t:'Numara Zamanı\'nda tek seferde 50 puan',g:50,v:()=>mgS().best.trick,r:{c:80,g:6}});
+WEEK_POOL.push({k:'mgTreat',t:n=>`Mama Yağmuru'nda bu hafta ${n} mama yakala`,n:120,need:()=>S.level>=3},
+  {k:'mgHide',t:n=>`Saklambaç'ta bu hafta ${n} kez dost bul`,n:40,need:()=>S.level>=7},
+  {k:'mgTrick',t:n=>`Numara Zamanı'nda bu hafta ${n} numara yap`,n:100,need:()=>S.level>=15});
+TASK_POOL.push({k:'mgRound',t:n=>`Dost oyunlarında ${n} tur oyna`,n:2,r:20,need:()=>S.level>=3});
+// ================= END MINI GAMES =================
+
 // ---- settings
 // The test panel exists only in the web demo. src/build.py keeps it; app/tools/build_www.py cuts everything between the
 // dev markers out of the App Store / Play build, and NATIVE builds never show it even if the code were there.
@@ -2689,4 +3061,6 @@ if(document.fonts&&document.fonts.ready)document.fonts.ready.then(snapTalk);
 snapTalk();
 if(!NATIVE)window.__paty={get S(){return S},F,SP,dims,MISS,tr,say,addXP,xpNeed,unlocksAt,renderShop,renderTasks,openStar,renderGames,openLegal,fitRoom,ACH,DECOR,TOYS,ROOMS,
   setTab:t=>{hubTab=t;},get ST(){return ST},get K(){return K},refresh,save,BAL,ek,catchUp,planNotifs,forecast,openSearch,canWander,inGrace,neglectLimit,seasonGift,tutToy,parentGate};
+// ================= MINI GAMES: test hooks (web demo only) =================
+if(!NATIVE&&window.__paty)Object.defineProperties(window.__paty,{MG:{get:()=>MG_},mgOpen:{value:mgOpen},mgS:{value:mgS},mgClose:{value:mgClose},MGB:{value:MG},MG_GAMES:{value:MG_GAMES}});
 })();

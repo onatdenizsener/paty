@@ -690,6 +690,43 @@ Sev || Cuddle || دلّل || Câlin || Kuscheln || Mimar
 altın || coins || عملات || pièces || Münzen || monedas
 elmas || gems || جواهر || gemmes || Edelsteine || gemas
 
+# games: pet mini-games (Mama Yağmuru, Saklambaç, Numara Zamanı)
+Mama Yağmuru || Treat Rain || مطر الطعام || Pluie de croquettes || Leckerli-Regen || Lluvia de premios
+Saklambaç || Hide and Seek || الغميضة || Cache-cache || Verstecken || Escondite
+Numara Zamanı || Trick Time || وقت الحيل || L'heure des tours || Trick-Zeit || Hora de trucos
+Dostun gökten yağan mamaları yakalasın. Sevmediği yiyeceklerden kaç! || Your pet catches the treats raining from the sky. Dodge the food it doesn't like! || دع صديقك يلتقط الطعام المتساقط من السماء. تجنّب الطعام الذي لا يحبه! || Ton compagnon attrape les croquettes qui tombent du ciel. Évite ce qu'il n'aime pas ! || Dein Tier fängt die Leckerlis, die vom Himmel regnen. Weiche dem Futter aus, das es nicht mag! || Tu mascota atrapa los premios que llueven del cielo. ¡Esquiva la comida que no le gusta!
+Dostların eşyaların arkasına saklanır. İyi izle, nerede olduklarını bul! || Your pets hide behind things. Watch closely and find where they are! || يختبئ أصدقاؤك خلف الأشياء. راقب جيدًا واعثر عليهم! || Tes compagnons se cachent derrière les objets. Regarde bien et trouve-les ! || Deine Tiere verstecken sich hinter Sachen. Schau genau hin und finde sie! || Tus mascotas se esconden detrás de las cosas. ¡Mira bien y encuéntralas!
+Simge halkaya gelince aynı numaraya dokun. Dostun numara öğrenir! || Tap the same trick when its sign reaches the ring. Your pet learns tricks! || عندما يصل الرمز إلى الحلقة المس الحيلة نفسها. يتعلم صديقك الحيل! || Touche le même tour quand le symbole arrive dans l'anneau. Ton compagnon apprend des tours ! || Tippe den gleichen Trick, wenn das Zeichen den Ring erreicht. Dein Tier lernt Tricks! || Toca el mismo truco cuando el símbolo llegue al aro. ¡Tu mascota aprende trucos!
+Parmağını sağa sola kaydır, dostun mamaları yakalasın! Sevmediği yiyeceklerden kaç. || Slide your finger left and right so your pet catches the treats! Dodge the food it doesn't like. || حرّك إصبعك يمينًا ويسارًا ليلتقط صديقك الطعام! تجنّب الطعام الذي لا يحبه. || Glisse ton doigt à gauche et à droite pour attraper les croquettes ! Évite ce qu'il n'aime pas. || Wische nach links und rechts, damit dein Tier die Leckerlis fängt! Weiche dem Futter aus, das es nicht mag. || ¡Desliza el dedo a izquierda y derecha para atrapar los premios! Esquiva la comida que no le gusta.
+Dostun saklanırken iyi izle, sonra saklandığı eşyaya dokun! || Watch your pet hide, then tap the thing it is hiding behind! || راقب صديقك وهو يختبئ، ثم المس الشيء الذي يختبئ خلفه! || Regarde où ton compagnon se cache, puis touche l'objet derrière lequel il est ! || Schau zu, wo sich dein Tier versteckt, und tippe dann auf die Sache, hinter der es ist! || Mira dónde se esconde tu mascota y luego toca la cosa detrás de la que está.
+Simge halkaya gelince aynı numaranın düğmesine dokun! || When a sign reaches the ring, tap the button of the same trick! || عندما يصل رمز إلى الحلقة، المس زر الحيلة نفسها! || Quand un symbole arrive dans l'anneau, touche le bouton du même tour ! || Wenn ein Zeichen den Ring erreicht, tippe auf den Knopf des gleichen Tricks! || Cuando un símbolo llegue al aro, ¡toca el botón del mismo truco!
+Otur || Sit || اجلس || Assis || Sitz || Sienta
+Zıpla || Jump || اقفز || Saute || Spring || Salta
+Dön || Spin || استدر || Tourne || Dreh dich || Gira
+Pati ver || Paw || هات يدك || La patte || Pfote || La pata
+Önce izle! || Watch first! || راقب أولًا! || Regarde d'abord ! || Erst zuschauen! || ¡Primero mira!
+İyi izle! || Watch closely! || راقب جيدًا! || Regarde bien ! || Schau genau hin! || ¡Mira bien!
+Dostları bul! || Find your pets! || اعثر على أصدقائك! || Trouve tes compagnons ! || Finde deine Tiere! || ¡Encuentra a tus mascotas!
+Dostunu bul! || Find your pet! || اعثر على صديقك! || Trouve ton compagnon ! || Finde dein Tier! || ¡Encuentra a tu mascota!
+Buldun! || Found! || وجدته! || Trouvé ! || Gefunden! || ¡Encontrado!
+Erken! || Too early! || مبكر جدًا! || Trop tôt ! || Zu früh! || ¡Muy pronto!
+Başka numara! || Other trick! || حيلة أخرى! || Autre tour ! || Anderer Trick! || ¡Otro truco!
+Harika! || Great! || رائع! || Super ! || Super! || ¡Genial!
+İyi! || Good! || جيد! || Bien ! || Gut! || ¡Bien!
+Kaçtı || Missed || فاتتك || Raté || Verpasst || Fallaste
+Çok eğlendi! || Had lots of fun! || استمتع كثيرًا! || S'est bien amusé ! || Hatte viel Spaß! || ¡Se divirtió mucho!
+Dost oyunları || Pet games || ألعاب الأصدقاء || Jeux avec tes compagnons || Tierspiele || Juegos con mascotas
+Oynayacak dost || Playing pet || الصديق الذي سيلعب || Compagnon qui joue || Spielt mit || Mascota que juega
+Değiştir || Change || تغيير || Changer || Wechseln || Cambiar
+Çok yorgun, önce biraz uyusun. || Too tired, let it sleep a little first. || متعب جدًا، دعه ينام قليلًا أولًا. || Trop fatigué, laisse-le dormir un peu d'abord. || Zu müde, lass es erst ein bisschen schlafen. || Muy cansada, que duerma un poco primero.
+Dost oyunları için evde bir dost olmalı. || You need a pet at home for pet games. || تحتاج إلى صديق في البيت لألعاب الأصدقاء. || Il faut un compagnon à la maison pour ces jeux. || Für Tierspiele brauchst du ein Tier zu Hause. || Necesitas una mascota en casa para estos juegos.
+Mama avcısı || Treat catcher || صياد الطعام || Attrape-croquettes || Leckerli-Fänger || Cazapremios
+Saklambaç şampiyonu || Hide and seek champion || بطل الغميضة || Champion de cache-cache || Versteck-Champion || Campeón del escondite
+Numara yıldızı || Trick star || نجم الحيل || Star des tours || Trick-Star || Estrella de trucos
+Mama Yağmuru'nda tek seferde 50 puan || 50 points in one Treat Rain round || 50 نقطة في جولة واحدة من مطر الطعام || 50 points en une partie de Pluie de croquettes || 50 Punkte in einer Runde Leckerli-Regen || 50 puntos en una partida de Lluvia de premios
+Saklambaç'ta tek seferde 30 puan || 30 points in one Hide and Seek round || 30 نقطة في جولة واحدة من الغميضة || 30 points en une partie de cache-cache || 30 Punkte in einer Runde Verstecken || 30 puntos en una partida de escondite
+Tekrar oynamak için dokun || Tap to play again || اضغط للعب مرة أخرى || Touche pour rejouer || Tippe, um nochmal zu spielen || Toca para jugar otra vez
+Numara Zamanı'nda tek seferde 50 puan || 50 points in one Trick Time round || 50 نقطة في جولة واحدة من وقت الحيل || 50 points en une partie de L'heure des tours || 50 Punkte in einer Runde Trick-Zeit || 50 puntos en una partida de Hora de trucos
 # album facts
 Bu tür hakkında || About this species || عن هذا النوع || À propos de cette espèce || Über diese Art || Sobre esta especie
 Yumuşak patili, bıyıklarıyla yön bulan bir memeli. Günde 12-16 saat uyur, mutluyken mırlar. || A soft-pawed mammal that finds its way with its whiskers. It sleeps 12-16 hours a day and purrs when happy. || حيوان ثديي ناعم الكفوف يهتدي بشواربه. ينام 12 إلى 16 ساعة يوميًا ويخرخر عندما يكون سعيدًا. || Un mammifère aux pattes douces qui s'oriente avec ses moustaches. Il dort 12 à 16 heures par jour et ronronne quand il est content. || Ein Säugetier mit weichen Pfoten, das sich mit seinen Schnurrhaaren orientiert. Es schläft 12-16 Stunden am Tag und schnurrt, wenn es glücklich ist. || Un mamífero de patas suaves que se orienta con sus bigotes. Duerme de 12 a 16 horas al día y ronronea cuando está feliz.
@@ -970,6 +1007,15 @@ Tekrar spa: (.+) || Next spa in $1 || المنتجع مجددًا بعد $1 || P
 Köpüklü banyo ve tarak: dost tertemiz olur, (\d+) saat ışıl ışıl parlar ve mutluluğu daha yavaş azalır\. || Bubble bath and brushing: your pet gets squeaky clean, sparkles for $1 hours and stays happy longer. || حمام فقاعات وتمشيط: يصبح صديقك نظيفًا ويلمع $1 ساعات وتبقى سعادته أطول. || Bain moussant et brossage : ton animal est tout propre, brille pendant $1 heures et reste heureux plus longtemps. || Schaumbad und Bürsten: dein Tier wird blitzsauber, glänzt $1 Stunden lang und bleibt länger glücklich. || Baño de espuma y cepillado: tu mascota queda limpísima, brilla $1 horas y está feliz más tiempo.
 Komşuna kurabiye götür, albümüne yeni bir çıkartma versin\. Bugün (\d+)/(\d+) hakkın kaldı\. || Take cookies to a neighbour and get a new sticker for your album. $1/$2 left today. || خذ كعكًا لجارك ليعطيك ملصقًا جديدًا لألبومك. المتبقي اليوم: $1/$2. || Apporte des biscuits à un voisin et reçois un nouvel autocollant pour ton album. Encore $1/$2 aujourd'hui. || Bring deinem Nachbarn Kekse und bekomm einen neuen Sticker fürs Album. Heute noch $1/$2. || Lleva galletas a un vecino y te dará una pegatina nueva para el álbum. Te quedan $1/$2 hoy.
 (.+): (Salon|Bahçe|Çatı katı) yenilendi || $2: $1 is up! || $2: تم تجديد $1! || $2 : $1 installé ! || $2: $1 ist dran! || $2: ¡$1 puesto!
+# games: pet mini-games
+(\d+) puan! \+(\d+) altın\.(.*) Tekrar oynamak için dokun\. || {1|one=$1 point|other=$1 points}! +{2|one=$2 coin|other=$2 coins}.$3 Tap to play again. || {1|zero=$1 نقطة|one=نقطة واحدة|two=نقطتان|few=$1 نقاط|many=$1 نقطة|other=$1 نقطة}! {2|zero=+$2 عملة|one=+$2 عملة|two=+عملتان|few=+$2 عملات|many=+$2 عملة|other=+$2 عملة}.$3 اضغط للعب مرة أخرى. || {1|one=$1 point|other=$1 points} ! +{2|one=$2 pièce|other=$2 pièces}.$3 Touche pour rejouer. || {1|one=$1 Punkt|other=$1 Punkte}! +{2|one=$2 Münze|other=$2 Münzen}.$3 Tippe, um nochmal zu spielen. || ¡{1|one=$1 punto|other=$1 puntos}! +{2|one=$2 moneda|other=$2 monedas}.$3 Toca para jugar otra vez.
+Bağ \+(\d+) || Bond +$1 || الرابط +$1 || Lien +$1 || Bindung +$1 || Vínculo +$1
+Seri (\d+) || Streak $1 || سلسلة $1 || Série $1 || Serie $1 || Racha $1
+(\d+)\. seviyede açılır\. || Unlocks at level $1. || يُفتح في المستوى $1. || Se débloque au niveau $1. || Wird ab Level $1 freigeschaltet. || Se desbloquea en el nivel $1.
+Mama Yağmuru'nda bu hafta (\d+) mama yakala || Catch {1|one=$1 treat|other=$1 treats} in Treat Rain this week || التقط $1 من الطعام في مطر الطعام هذا الأسبوع || Attrape {1|one=$1 croquette|other=$1 croquettes} dans Pluie de croquettes cette semaine || Fange diese Woche $1 Leckerlis im Leckerli-Regen || Atrapa {1|one=$1 premio|other=$1 premios} en Lluvia de premios esta semana
+Saklambaç'ta bu hafta (\d+) kez dost bul || Find your pets {1|one=$1 time|other=$1 times} in Hide and Seek this week || اعثر على أصدقائك $1 مرة في الغميضة هذا الأسبوع || Trouve tes compagnons {1|one=$1 fois|other=$1 fois} à cache-cache cette semaine || Finde diese Woche {1|one=$1-mal|other=$1-mal} deine Tiere beim Verstecken || Encuentra a tus mascotas {1|one=$1 vez|other=$1 veces} en el escondite esta semana
+Numara Zamanı'nda bu hafta (\d+) numara yap || Do {1|one=$1 trick|other=$1 tricks} in Trick Time this week || نفّذ $1 حيلة في وقت الحيل هذا الأسبوع || Fais {1|one=$1 tour|other=$1 tours} dans L'heure des tours cette semaine || Mach diese Woche {1|one=$1 Trick|other=$1 Tricks} in der Trick-Zeit || Haz {1|one=$1 truco|other=$1 trucos} en Hora de trucos esta semana
+Dost oyunlarında (\d+) tur oyna || Play {1|one=$1 round|other=$1 rounds} of pet games || العب $1 جولات من ألعاب الأصدقاء || Joue {1|one=$1 partie|other=$1 parties} de jeux avec tes compagnons || Spiele {1|one=$1 Runde|other=$1 Runden} Tierspiele || Juega {1|one=$1 partida|other=$1 partidas} de juegos con mascotas
 
 # coins
 Altının: (\d+) || Your coins: $1 || عملاتك: $1 || Tes pièces : $1 || Deine Münzen: $1 || Tus monedas: $1
