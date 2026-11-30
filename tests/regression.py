@@ -598,7 +598,110 @@ def t_interstitial(b):
     g.close('interstitial')
 
 
-TESTS = [t_suffix, t_night, t_days, t_sleepclose, t_careclose, t_bowl, t_search, t_kick, t_petspam, t_native, t_migration, t_gate, t_misc, t_notif, t_balance, t_interstitial]
+@test('furni')
+def t_furni(b):
+    """Furniture and pet moods: buy & keep, hide behind the sofa and make up, sofa nap, TV, species moods, catch-up unchanged."""
+    def shop(g):
+        if not g.ev("()=>document.getElementById('mShop').classList.contains('open')"): g.page.click('#bShop')
+        g.w(300)
+    def st(g, i):
+        return g.ev("i=>{const p=__paty.S.pets[i];return {s:p.state,f:p.fur,sp:p.fsp,mc:p.mc,mb:p.mb,x:p.x,y:p.y,h:p.happy,e:p.energy,a:p.fact}}", i)
+    # buy and persist
+    g = Game(b, save([pet('cat', 'Boncuk'), pet('dog', 'Fındık')], hour=12, veteran=True, level=20, coins=1000, furHid=1, furTip=['sofa', 'tv'])); g.start(600); g.all_lines()
+    shop(g)
+    ok(g.ev("()=>[...document.querySelectorAll('#shopList h3')].some(h=>h.textContent==='Mobilya')"), 'furni: shop has a "Mobilya" section')
+    ok(g.ev("()=>!!document.querySelector('#shopList [data-buy=\"d:cattree\"]')&&!!document.querySelector('#shopList [data-buy=\"d:tent\"]')"), 'furni: furniture listed with previews')
+    c0 = g.S('S.coins'); g.page.click('#shopList [data-buy="d:sofa"]'); g.w(300); shop(g); g.page.click('#shopList [data-buy="d:tv"]'); g.w(300)
+    ok('sofa' in g.S('S.decor') and 'tv' in g.S('S.decor') and g.S('S.coins') == c0 - 80 - 180, 'furni: sofa (80) and TV (180) bought')
+    shop(g)
+    ok(g.ev("()=>document.querySelector('#shopList [data-buy=\"d:sofa\"]').textContent.trim()==='Evde'"), 'furni: owned furniture shows "Evde"')
+    g.ev("()=>__paty.save()"); g.page.reload(); g.page.wait_for_function("()=>window.__paty&&window.__paty.S"); g.w(300)
+    ok('sofa' in g.S('S.decor') and 'tv' in g.S('S.decor'), 'furni: furniture survives a restart')
+    g.close('furni-buy')
+    # level gate: below the level the button is locked
+    sv = save([pet('cat', 'Boncuk')], hour=12, veteran=True, coins=1000); sv['level'] = 5
+    g = Game(b, sv); g.start(600); g.all_lines(); shop(g)
+    ok(g.ev("()=>document.querySelector('#shopList [data-buy=\"d:tv\"]').disabled") and not g.ev("()=>document.querySelector('#shopList [data-buy=\"d:sofa\"]').disabled"), 'furni: TV locked at level 5, sofa open')
+    g.close('furni-gate')
+    # a sulky cat hides behind the sofa, is still tappable, and two cuddles make up
+    g = Game(b, save([pet('cat', 'Boncuk', happy=30, x=110, y=110), pet('dog', 'Fındık', x=130, y=112, trait='enerjik')], hour=12, veteran=True, level=20, decor=['sofa'], furHid=1))
+    g.start(600); g.all_lines()
+    g.ev("()=>{const P=__paty,p=P.S.pets[0];for(let i=0;i<40&&p.state!=='walk';i++){p.state='idle';P.moodThink(p);}}")
+    s0 = st(g, 0)
+    ok(s0['f'] == 'sofa' and s0['sp'] == 'hide', 'furni: unhappy cat runs to hide behind the sofa %s' % s0)
+    g.w(5000); s1 = st(g, 0)
+    ok(s1['s'] == 'hide', 'furni: cat is hiding (state %s)' % s1['s'])
+    tick = g.ev("()=>document.getElementById('txt').textContent"); ptxt = g.ev("()=>document.getElementById('panel').textContent")
+    ok('koltuğun arkasına saklandı' in tick, 'furni: status line says it hid behind the sofa: %r' % tick[:80])
+    ok('Küsmüş! Onu sev ya da birlikte oyna.' in ptxt, 'furni: panel hint tells what to do')
+    g.ev("()=>{__paty.S.sel=__paty.S.pets[1].id;}")
+    g.canvas_tap('room', 46, 84); g.w(300)
+    ok(g.S('S.sel') == g.S('S.pets[0].id'), 'furni: a pet behind the sofa can be tapped (selected)')
+    h0 = g.S('S.pets[0].happy')
+    g.canvas_tap('room', 46, 84); g.w(800)
+    ok(g.S('S.pets[0].state') == 'hide', 'furni: one cuddle only softens it')
+    g.canvas_tap('room', 46, 84); g.w(200); s2 = st(g, 0)
+    ok(s2['s'] == 'fur' and s2['a'] == 'hug' and s2['h'] > h0 + 10, 'furni: second cuddle -> made up, happier %s' % s2)
+    ok('barıştınız' in g.ev("()=>document.getElementById('toast').textContent"), 'furni: "barıştınız" toast')
+    ok(g.S('S.pets[0].sulkCD') > g.S('S.gm'), 'furni: no new sulk right after making up')
+    # the dog (energetic) never sulks just for being ignored
+    ok(g.ev("()=>{const P=__paty,p=P.S.pets[1];p.happy=50;p.attAt=0;p.lastPetT=0;return P.sulkWhy(p)}") is None, 'furni: energetic dog does not sulk at happiness 50')
+    g.close('furni-hide')
+    # sofa nap restores energy faster than the bed (while playing)
+    d1 = pet('dog', 'Fındık', state='sleep', energy=20); d2 = pet('dog', 'Karabaş', state='sleep', energy=20)
+    g = Game(b, save([d1, d2], hour=12, veteran=True, level=20, decor=['sofa'], speed=60, furHid=1)); g.start(400); g.all_lines()
+    g.ev("()=>{const P=__paty,[a,c]=P.S.pets,s=P.FURN.sofa.spots.s1;a.fur='sofa';a.fsp='s1';a.x=s.x;a.y=s.y;a.state='sleep';c.x=104;c.y=112;c.state='sleep';a.energy=20;c.energy=20;P.S.speed=60;}")
+    g.w(1500); e = g.ev("()=>__paty.S.pets.map(p=>p.energy)")
+    ok(e[0] > 20 and e[1] > 20 and abs((e[0] - 20) / (e[1] - 20) - 1.3) < 0.05, 'furni: sofa nap gives energy 1.3x faster (%.1f vs %.1f)' % (e[0], e[1]))
+    ok('koltukta uyuyor' in g.ev("()=>document.getElementById('txt').textContent"), 'furni: status "koltukta uyuyor"')
+    g.close('furni-nap')
+    # TV: a tap turns it on, pets come and watch
+    g = Game(b, save([pet('cat', 'Boncuk', x=100, y=108), pet('dog', 'Fındık', x=80, y=112)], hour=12, veteran=True, level=20, decor=['sofa', 'tv'], furHid=1)); g.start(600); g.all_lines()
+    g.ev("()=>__paty.S.pets.forEach(p=>{p.state='idle';p.goal=null;p.timer=9;})")
+    g.canvas_tap('room', 48, 58); g.w(200)
+    ok(g.ev("()=>__paty.tvOn()"), 'furni: tapping the TV turns it on')
+    g.w(5000)
+    w = g.ev("()=>__paty.S.pets.filter(p=>p.state==='fur'&&p.fact==='tv').length")
+    ok(w >= 1, 'furni: pets watch TV (%d watching)' % w)
+    ok('televizyon izliyor' in g.ev("()=>document.getElementById('txt').textContent"), 'furni: status "televizyon izliyor"')
+    g.canvas_tap('room', 48, 58); g.w(300)
+    ok(not g.ev("()=>__paty.tvOn()"), 'furni: tapping again turns it off')
+    g.close('furni-tv')
+    # species moods: dog waits at its bowl and feeding ends it; fish hides by the plants, a treat makes up; hedgehog curls up; turtle into its shell
+    fish = pet('fish', 'Nemo', trait='sakin', coat={'B': '#ef7d57', 'S': '#f4f4f4', 'A': '#b13e53'}, x=110, y=60)
+    hh = pet('hedgehog', 'Diken', trait='utangac', coat={'B': '#6b4430', 'S': '#f0d9b5', 'A': '#c9a27a'})
+    tt = pet('turtle', 'Tosbik', trait='sakin', coat={'B': '#38b764', 'S': '#a7f070', 'A': '#257179'}, x=78, y=68)
+    g = Game(b, save([pet('dog', 'Fındık', hunger=20, x=90, y=110), fish, hh, tt], hour=12, veteran=True, level=20, treats=3, furHid=1)); g.start(600); g.all_lines()
+    g.ev("()=>{const P=__paty,[d,f,h,t]=P.S.pets;P.moodStart(d,'h',P.MOOD.dog.h);f.happy=20;P.moodStart(f,'b','hide');P.moodStart(h,'b','curl');P.moodStart(t,'b','curl');}")
+    g.w(4000)
+    tick = g.ev("()=>document.getElementById('txt').textContent")
+    ok('Fındık mamasının başında bekliyor' in tick, 'mood: hungry dog waits at its bowl: %r' % tick[:60])
+    ok('Diken trip atıyor: top gibi kıvrıldı' in tick and 'Tosbik trip atıyor: kabuğuna çekildi' in tick and 'Nemo trip atıyor: bitkilerin arasına saklandı' in tick, 'mood: hedgehog curls, turtle withdraws, fish hides: %r' % tick)
+    g.ev("()=>{__paty.S.sel=__paty.S.pets[0].id;__paty.refresh();}"); g.page.click('#aFeed'); g.w(4500)
+    ok(g.S('S.pets[0].state') != 'mood', 'mood: feeding ends the hungry mood (%s)' % g.S('S.pets[0].state'))
+    g.ev("()=>{__paty.S.sel=__paty.S.pets[1].id;__paty.refresh();}"); g.w(300); g.page.click('#panel [data-x="treat"]'); g.w(200)
+    ok(g.S('S.pets[1].state') == 'fur' and g.S('S.pets[1].fact') == 'hug', 'mood: a treat makes up with the fish')
+    g.close('furni-moods')
+    # catch-up: furniture changes no numbers offline (same save with and without furniture), pets may sleep on it, nobody wanders
+    res = []
+    for dec in (['plant', 'shelf', 'trophy'], ['sofa', 'dogbed', 'tv']):  # same number of salon decorations (each slows happiness loss 5%)
+        sv = save([pet('cat', 'Boncuk', id='cat1', happy=60, hunger=70), pet('dog', 'Fındık', id='dog1', happy=60, hunger=70)], hour=21, away_h=10, veteran=True, level=20, decor=dec, furHid=1)
+        g = Game(b, sv)
+        res.append(g.ev("()=>__paty.S.pets.map(p=>[p.state,Math.round(p.hunger*10),Math.round(p.happy*10),Math.round(p.energy*10),p.fur||'',Math.round(p.x),Math.round(p.y)])"))
+        g.close('furni-catchup-%d' % len(dec))
+    ok([r[:4] for r in res[0]] == [r[:4] for r in res[1]], 'furni: catch-up numbers identical with furniture or plain decor %s / %s' % (res[0], res[1]))
+    ok(all(r[0] != 'lost' for r in res[1]), 'furni: nobody wandered off')
+    # translations
+    for lang in ('en', 'ar', 'fr', 'de', 'es'):
+        g = Game(b, save([pet('cat', 'Boncuk')], hour=12, veteran=True, level=30, coins=5000, decor=['sofa'], furHid=1), lang=lang); g.start(500)
+        g.ev("()=>{const P=__paty;['koltukta uyuyor','televizyon izliyor','trip atıyor: koltuğun arkasına saklandı','trip atıyor: sırtını döndü','mamasının başında bekliyor','Küsmüş! Onu sev ya da birlikte oyna.','Boncuk ile barıştınız!','Boncuk biraz yumuşadı. Bir kez daha sev!','Televizyon açıldı'].forEach(s=>P.tr(s));}")
+        g.page.click('#bShop'); g.w(500)
+        m = g.ev("()=>[...__paty.MISS]")
+        ok(not m, 'furni: no missing translations (%s) %s' % (lang, m[:5]))
+        g.close('furni-i18n-' + lang)
+
+
+TESTS = [t_suffix, t_night, t_days, t_sleepclose, t_careclose, t_bowl, t_search, t_kick, t_petspam, t_native, t_migration, t_gate, t_misc, t_notif, t_balance, t_interstitial, t_furni]
 with sync_playwright() as pw:
     b = pw.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
     for t in TESTS:
