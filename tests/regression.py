@@ -504,6 +504,7 @@ def t_misc(b):
     g = Game(b, save([pet('cat', 'Boncuk')], hour=12, veteran=True)); g.start(600); g.all_lines()
     g.page.click('#bSet'); g.w(450); g.page.click('#resetBtn'); g.w(200); g.page.click('#resetBtn'); g.w(300)
     ok(g.ev("()=>!!localStorage.getItem('paty_save_v1')"), 'reset: two taps do not reset')
+    g.page.locator('#resetBtn').scroll_into_view_if_needed(); g.w(200)
     bb = g.page.locator('#resetBtn').bounding_box(); g.page.mouse.move(bb['x'] + 10, bb['y'] + 10); g.page.mouse.down(); g.w(3400)
     g.page.wait_for_load_state(); g.w(500)
     ok(g.ev("()=>!localStorage.getItem('paty_save_v1')||JSON.parse(localStorage.getItem('paty_save_v1')).pets.length===0") and g.ev("()=>!!localStorage.getItem('paty_save_v1_reset')"), 'reset: 3 s hold resets (old save kept as paty_save_v1_reset)')
