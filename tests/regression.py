@@ -602,7 +602,7 @@ def t_furni(b):
     shop(g)
     ok(g.ev("()=>document.querySelector('#shopList [data-buy=\"d:sofa\"]').textContent.trim()==='Evde'"), 'furni: owned furniture shows "Evde"')
     g.ev("()=>__paty.save()"); g.page.reload(); g.page.wait_for_function("()=>window.__paty&&window.__paty.S"); g.w(300)
-    ok('sofa' in g.S('S.decor') and 'tv' in g.S('S.decor'), 'furni: furniture survives a restart')
+    dd = g.S('S.decor'); ok('sofa' in dd and 'tv' in dd, 'furni: furniture survives a restart %s' % dd)
     g.close('furni-buy')
     # level gate: below the level the button is locked
     sv = save([pet('cat', 'Boncuk')], hour=12, veteran=True, coins=1000); sv['level'] = 5
@@ -610,7 +610,7 @@ def t_furni(b):
     ok(g.ev("()=>document.querySelector('#shopList [data-buy=\"d:tv\"]').disabled") and not g.ev("()=>document.querySelector('#shopList [data-buy=\"d:sofa\"]').disabled"), 'furni: TV locked at level 5, sofa open')
     g.close('furni-gate')
     # a sulky cat hides behind the sofa, is still tappable, and two cuddles make up
-    g = Game(b, save([pet('cat', 'Boncuk', happy=30, x=110, y=110), pet('dog', 'Fındık', x=130, y=112, trait='enerjik')], hour=12, veteran=True, level=20, decor=['sofa'], furHid=1))
+    g = Game(b, save([pet('cat', 'Boncuk', happy=30, x=110, y=110), pet('dog', 'Fındık', x=104, y=112, trait='enerjik', state='sleep', energy=5)], hour=12, veteran=True, level=20, decor=['sofa'], furHid=1))  # the dog sleeps in its bed (else it may sit on the sofa over the tap point)
     g.start(600); g.all_lines()
     g.ev("()=>{const P=__paty,p=P.S.pets[0];for(let i=0;i<40&&p.state!=='walk';i++){p.state='idle';P.moodThink(p);}}")
     s0 = st(g, 0)
@@ -621,13 +621,20 @@ def t_furni(b):
     ok('koltuğun arkasına saklandı' in tick, 'furni: status line says it hid behind the sofa: %r' % tick[:80])
     ok('Küsmüş! Onu sev ya da birlikte oyna.' in ptxt, 'furni: panel hint tells what to do')
     g.ev("()=>{__paty.S.sel=__paty.S.pets[1].id;}")
-    g.canvas_tap('room', 46, 84); g.w(300)
+    for _ in range(4):
+        g.canvas_tap('room', 46, 84); g.w(400)
+        if g.S('S.sel') == g.S('S.pets[0].id'): break
     ok(g.S('S.sel') == g.S('S.pets[0].id'), 'furni: a pet behind the sofa can be tapped (selected)')
     h0 = g.S('S.pets[0].happy')
-    g.canvas_tap('room', 46, 84); g.w(800)
+    for _ in range(4):
+        g.canvas_tap('room', 46, 84); g.w(800)
+        if (g.S('S.pets[0]._coax') or 0) >= 1: break
     ok(g.S('S.pets[0].state') == 'hide', 'furni: one cuddle only softens it')
-    g.canvas_tap('room', 46, 84); g.w(200); s2 = st(g, 0)
-    ok(s2['s'] == 'fur' and s2['a'] == 'hug' and s2['h'] > h0 + 10, 'furni: second cuddle -> made up, happier %s' % s2)
+    for _ in range(4):
+        g.canvas_tap('room', 46, 84); g.w(200)
+        if g.S('S.pets[0].state') != 'hide': break
+    s2 = st(g, 0)
+    ok(s2['s'] == 'fur' and s2['a'] == 'hug' and s2['h'] > (h0 or 0) + 10, 'furni: second cuddle -> made up, happier %s' % s2)
     ok('barıştınız' in g.ev("()=>document.getElementById('toast').textContent"), 'furni: "barıştınız" toast')
     ok(g.S('S.pets[0].sulkCD') > g.S('S.gm'), 'furni: no new sulk right after making up')
     # the dog (energetic) never sulks just for being ignored

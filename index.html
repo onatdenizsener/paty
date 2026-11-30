@@ -1599,8 +1599,12 @@ function furTap(x,y){const k=furIn(S.view).find(k=>inFur(k,x,y));if(!k)return fa
   const p=sel();if(!p||!alive(p)||hab(p)!=='floor'||p.room!==S.view||['sleep','care','hide','eat'].includes(p.state))return false;
   if(furGo(p,k,true))blip(600,.03);else{bubble(p,'anger',1.2);toast(`${p.name} oraya gitmek istemiyor`);}
   return true;}
-function furBought(k){furFixToys();if(k==='tv'){tvSwitch(true);}
-  else{const c=S.pets.filter(p=>alive(p)&&p.room===DECOR[k].room&&hab(p)==='floor'&&!['sleep','care','eat'].includes(p.state)&&fpref(p,k));const p=c.find(q=>q.id===S.sel)||c[0];if(p){p.goal=null;furGo(p,k,true);}}
+// right after buying, a pet that likes it tries it out (no randomness after a purchase: the first free spot, the first pet that likes it)
+function furSend(p,k){const act=k==='tv'?'tv':k==='cattree'?'climb':null,c=furSpots(k,p,act);if(!c.length)return;const [kk,sk]=c[0],s=FURN[kk].spots[sk];
+  p.goal=null;p.fur=kk;p.fsp=sk;goTo(p,s.x,s.y,{fur:kk,sp:sk,act:act||furAct(kk,sk,p)});}
+function furBought(k){furFixToys();const c=S.pets.filter(p=>alive(p)&&p.room===DECOR[k].room&&hab(p)==='floor'&&!['sleep','care','eat','hide','mood'].includes(p.state)&&fpref(p,k));
+  if(k==='tv'){S._tvT=BAL.TV_TAP_S;F._tvRoll=true;c.forEach(p=>furSend(p,'tv'));}
+  else{const p=c.find(q=>q.id===S.sel)||c[0];if(p)furSend(p,k);}
   if(FURN_HINT[k]&&!(S.furTip||[]).includes(k)){S.furTip=(S.furTip||[]).concat(k);say(FURN_HINT[k]);}}
 // toys standing where furniture now is move to a free place
 function furFixToys(){Object.keys(ROOMS).forEach(r=>{const fs=furIn(r).filter(k=>k!=='tv');if(!fs.length)return;
