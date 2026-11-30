@@ -606,7 +606,7 @@ def t_coins(b):
     ok(hs.index('Satın alımlar') < hs.index('Mama ve bakım'), 'coins: "Satın alımlar" comes before the coin items %s' % hs[:3])
     ok(g.ev("()=>!!document.querySelector('#shopList [data-buy=\"iap:coins\"]')"), 'coins: shop lists "Altın paketleri" under Satın alımlar')
     g.page.click('#shopList [data-buy="iap:coins"]'); g.w(300)
-    ok(g.ev("()=>document.getElementById('mIap').classList.contains('open')&&!document.getElementById('mGate').classList.contains('open')"), 'coins: purchase store opens directly (no parental gate before purchases, owner decision)')
+    ok(g.ev("()=>document.getElementById('mIap').classList.contains('open')&&!(document.getElementById('mGate')&&document.getElementById('mGate').classList.contains('open'))"), 'coins: purchase store opens directly (no parental gate before purchases, owner decision)')
     first = g.ev("()=>document.querySelector('#iapBody h3').textContent")
     packs = g.ev("()=>[...document.querySelectorAll('#iapBody [data-pack]')].map(b=>b.dataset.pack)")
     ok(first == 'Altın paketleri' and packs[:3] == COIN_IDS, 'coins: coin packs first when opened from "Altın paketleri" %s' % packs)
