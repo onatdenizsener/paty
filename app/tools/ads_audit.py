@@ -89,6 +89,33 @@ check(pm.exists() and 'path = PrivacyInfo.xcprivacy;' in pbx, 'PrivacyInfo.xcpri
 ver = re.findall(r'MARKETING_VERSION = ([^;]+);', pbx); bn = re.findall(r'CURRENT_PROJECT_VERSION = ([^;]+);', pbx)
 check(bool(bn) and all(re.fullmatch(r'\d+', b.strip()) for b in bn), 'Build numarası düz sayı', 'sürüm %s, build %s' % (','.join(sorted(set(ver))), ','.join(sorted(set(bn)))))
 
+# ---- in-app purchases (README "Satın almalar" / "İnceleme"): the same product ids everywhere, consumables never restored,
+# no random reward bought with coins or gems (coins and gems can both be bought, so that would be a loot box)
+pub = ios / 'App' / 'public'
+bridge = (pub / 'native-bridge.js').read_text(encoding='utf-8') if (pub / 'native-bridge.js').exists() else ''
+game = (pub / 'index.html').read_text(encoding='utf-8') if (pub / 'index.html').exists() else ''
+try: meta = json.loads((app.parent / 'appstore' / 'metadata.json').read_text(encoding='utf-8'))
+except Exception: meta = {'iaps': []}
+def lst(name):
+    m = re.search(r'const %s = \[([^\]]*)\]' % name, bridge)
+    return re.findall(r"'(paty_\w+)'", m.group(1)) if m else []
+cons, noncons = lst('CONSUMABLE'), lst('NON_CONSUMABLE')
+m_cons = sorted(p['productId'] for p in meta['iaps'] if p.get('type') == 'CONSUMABLE')
+m_non = sorted(p['productId'] for p in meta['iaps'] if p.get('type') == 'NON_CONSUMABLE')
+check(sorted(cons) == m_cons and sorted(noncons) == m_non, 'IAP kimlikleri: native-bridge.js = metadata.json',
+      'tüketilebilir %s, tüketilemez %s' % (', '.join(sorted(cons)), ', '.join(noncons)) if sorted(cons) == m_cons and sorted(noncons) == m_non else 'bridge %s / %s, metadata %s / %s' % (cons, noncons, m_cons, m_non))
+in_game = sorted(set(re.findall(r'\b(paty_(?:coins|gems)_\d+|paty_noads)\b', game)))
+check(in_game == sorted(m_cons + m_non), 'IAP kimlikleri oyunda (PRODUCTS) tanımlı', ', '.join(x for x in m_cons + m_non if x not in in_game) or '%d ürün' % len(in_game))
+check(any(x.startswith('paty_coins_') for x in cons), 'Altın paketleri tüketilebilir olarak kayıtlı', ', '.join(x for x in cons if x.startswith('paty_coins_')) or 'YOK')
+check('return NON_CONSUMABLE.filter(id => realOwned(id));' in bridge, 'Geri yükleme yalnızca tüketilemez ürünleri verir (altın/elmas paketi tekrar verilmez)')
+check("startsWith('virtual.')" in bridge and 'if (deliver(t)) t.verify();' in bridge, 'realOwned (virtual.* sayılmaz) ve önce teslim, sonra finish')
+bad_meta = [p['productId'] for p in meta['iaps'] for loc in ('tr', 'en-US', 'ar-SA', 'fr-FR', 'de-DE', 'es-ES')
+            if loc not in p or len(p[loc]['name']) > 30 or len(p[loc]['description']) > 45]
+shots = [p.get('reviewScreenshot', 'appstore/iap_review.png') for p in meta['iaps']]
+check(not bad_meta and all((app.parent / f).exists() for f in shots), 'IAP metinleri 6 dilde (ad ≤30, açıklama ≤45) ve inceleme görselleri var', ', '.join(sorted(set(bad_meta))) or '%d ürün' % len(meta['iaps']))
+check(game.count('data-ad="reroll"') > 0 and 'Barınağı yenile · Ücretsiz' in game and 'Barınağı yenile · ${coinImg}' not in game,
+      'Ganimet kutusu yok: barınak yenileme ücretsiz (altın/elmasla rastgele dost yok)')
+
 icon = {'PASS': '✅', 'WARN': '⚠️', 'FAIL': '❌'}
 fails = [r for r in rows if r[0] == 'FAIL']; warns = [r for r in rows if r[0] == 'WARN']
 summary = 'AdMob — App ID: %s | %s' % ('GERÇEK' if real_app else 'TEST', ' | '.join('%s: %s' % (k[4:].lower(), 'GERÇEK' if r else 'TEST') for k, r in real.items()))

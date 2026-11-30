@@ -35,7 +35,7 @@ Derleme: `python3 src/build.py` → `index.html`. Uygulama için `cd app && npm 
 - **Ask to Buy:** Ebeveyn onayı bekleyen alımda "onay bekliyor" mesajı çıkar, ürün onay gelince verilir.
 - **Mesajlar:** Oyuncu ödeme ekranını kendisi kapatırsa mesaj çıkmaz. Mağazaya ulaşılamazsa ve satın alma başarısız olursa ayrı mesajlar çıkar.
 - **Fiyatlar:** Uygulamada sabit TL fiyat yok, fiyatlar mağazadan gelir (yüklenene kadar "…" görünür).
-- **Geri yükleme:** "Satın alımları geri yükle" hem Ayarlar'da hem elmas mağazasında var.
+- **Geri yükleme:** "Satın alımları geri yükle" hem Ayarlar'da hem satın alım mağazasında var. Yalnızca Reklamsız geri gelir; altın ve elmas paketleri tüketilebilir, bir kez verilir ve geri yüklemede tekrar verilmez.
 
 **Reklamlar**
 - **İzin sırası:** Önce Google onay mesajı (yalnızca AB/İngiltere/İsviçre), sonra Apple'ın izleme izni (ATT), en son AdMob başlar. (Apple 5.1.1(iv) reddi.)
@@ -56,7 +56,7 @@ Derleme: `python3 src/build.py` → `index.html`. Uygulama için `cd app && npm 
 - `ITSAppUsesNonExemptEncryption = NO` olduğu için her yüklemede şifreleme sorusu gelmiyor.
 
 **İnceleme**
-- Egzotik dükkan elmasla çalışıyor. Barınağı yenilemek altınla yapılıyor (altın satın alınamaz), böylece gerçek parayla rastgele ödül ("loot box") yok. Olasılıklar yine de barınakta yazıyor.
+- **Ganimet kutusu yok:** Altın da elmas da satın alınabiliyor (30 Kasım 2026'dan beri altın paketleri var), bu yüzden altın ya da elmasla alınan HİÇBİR şey rastgele olamaz. Her ürün alınmadan önce görünür; barınaktaki dost göründüğü gibi sahiplenilir; barınak yenileme ücretsizdir (`BAL.SHELTER_FREE_EVERY`, 4 saatte bir) ve yeni gelenler zamanla kendiliğinden gelir; komşu hediyesi (60 altın) albümdeki sıradaki çıkartmayı verir ve mağazada adını yazar. Rastgelelik yalnızca ücretsiz olanlarda kalır, olasılıklar barınakta yazıyor. `tests/regression.py coins` altın/elmas harcayan her satırın `Math.random`'a ulaşmadığını tarar; `ads_audit.py` de kontrol eder. Yaş derecesindeki "ganimet kutusu: Hayır" cevabı buna dayanır: yeni bir altın/elmas harcaması eklersen rastgele olmasın.
 - Test paneli App Store derlemesinde yok: `app/tools/build_www.py` `/*@dev*/ … /*@enddev*/` arasını kesip atıyor ve kalırsa build'i durduruyor; kod kalsa bile `NATIVE` derlemede hiç gösterilmiyor. Panel yalnızca web demosunda var.
 - **Ebeveyn kontrolü:** Yok (sahibin kararı, 30 Kasım 2026). Satın almalar Apple'ın ödeme ekranıyla onaylanır; uygulama "Çocuklar" kategorisinde değil, bu yüzden Apple 1.3 ebeveyn kapısı şartı uygulanmaz.
 - **Kitle:** Uygulama içi metin gizlilik politikasıyla aynı: genel kitleye yönelik, çocuklar için ebeveyn gözetimi önerilir.
@@ -102,7 +102,7 @@ Bu iş akışı şunları doldurur:
 - Sürüm 1.0 metinleri: açıklama, anahtar kelimeler, tanıtım metni, destek ve pazarlama linki, telif
 - 6,9" ekran görüntüleri (6 dilde, her dilde 6 adet)
 - İnceleme notu
-- 4 uygulama içi ürün: TR/EN adları, fiyatları, tüm ülkeler, inceleme görseli
+- 7 uygulama içi ürün: 6 dilde adları, fiyatları, tüm ülkeler, inceleme görseli (ürünün `reviewScreenshot` alanı; altın paketlerinde `appstore/iap_review_coins.png`)
 - Uygulama fiyatı: ücretsiz
 - TestFlight test bilgileri ve "Flix ekibi" dahili test grubu
 
@@ -113,6 +113,9 @@ Tekrar çalıştırmak güvenli. Run sayfasındaki notice'lar her adımın sonuc
 | `paty_gems_50` | Tüketilebilir | ₺49,99 | 50 elmas |
 | `paty_gems_120` | Tüketilebilir | ₺99,99 | 120 elmas |
 | `paty_gems_300` | Tüketilebilir | ₺199,99 | 300 elmas |
+| `paty_coins_500` | Tüketilebilir | ₺49,99 | 500 altın |
+| `paty_coins_1200` | Tüketilebilir | ₺99,99 | 1.200 altın (+%20) |
+| `paty_coins_3000` | Tüketilebilir | ₺199,99 | 3.000 altın (+%50) |
 | `paty_noads` | Tüketilemez | ₺79,99 | Reklamsız (ara reklamlar kalkar) |
 
 ### 4. TestFlight'a yükle
@@ -133,7 +136,7 @@ Yükleme 15-25 dakika sürer. Build, 10-30 dakika sonra TestFlight'ta görünür
   - **Satın Alımlar:** toplanmıyor. Ödemeyi Apple işliyor, oyun yalnızca cihazda tutuyor.
   - Gizlilik politikası: https://www.flixtoysofficial.com/sayfa/flix-toys-privacy-policy (tüm Flix oyunlarıyla aynı; Paty özeti `gizlilik.html`)
 - **Anlaşmalar:** "Ücretli Uygulamalar" anlaşması imzalı olmalı. İmzalı değilse satın almalar TestFlight'ta bile çalışmaz.
-- **Sürüme IAP ekleme:** İlk sürümde, sürüm sayfasındaki "Uygulama İçi Satın Almalar ve Abonelikler" bölümünden 4 ürünü ekle, sonra İncelemeye Gönder.
+- **Sürüme IAP ekleme:** İlk sürümde, sürüm sayfasındaki "Uygulama İçi Satın Almalar ve Abonelikler" bölümünden 7 ürünü (3 altın, 3 elmas paketi, Reklamsız) ekle, sonra İncelemeye Gönder. Altın paketleri sonradan eklendi: `asc-setup.yml` (ya da `asc_web.js`) yeniden çalıştırılınca oluşturulur.
 - **AdMob:**
   - apps.admob.com'da iOS uygulaması "Paty" aç, bir Ödüllü ve bir Geçiş reklam birimi oluştur.
   - Kimlikleri `app/www/ads-config.js`'e yaz ya da `PATY_ADMOB_APP_ID`, `PATY_ADMOB_REWARDED_ID`, `PATY_ADMOB_INTERSTITIAL_ID` secret'ı olarak gir. Girilene kadar Google test reklamları çıkar.

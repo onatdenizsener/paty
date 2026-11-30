@@ -721,7 +721,164 @@ def t_minigames(b):
         g.close('mg-i18n-' + lang)
 
 
-TESTS = [t_suffix, t_night, t_days, t_sleepclose, t_careclose, t_bowl, t_search, t_kick, t_petspam, t_native, t_migration, t_gate, t_misc, t_notif, t_balance, t_interstitial]
+
+def SV(g, expr):
+    """Read the saved game (the app build has no __paty)."""
+    return g.ev("()=>{const S=JSON.parse(localStorage.getItem('paty_save_v1'));return %s}" % expr)
+
+
+COIN_IDS = ['paty_coins_500', 'paty_coins_1200', 'paty_coins_3000']
+NATIVE_MOCK = ("window.__buyRes={};window.__restoreIds=['paty_noads'];window.FlixNative={buy:id=>Promise.resolve(window.__buyRes[id]||false),"
+               "restore:()=>Promise.resolve(window.__restoreIds),price:id=>({paty_coins_500:'₺49,99',paty_coins_1200:'₺99,99',paty_coins_3000:'₺199,99'})[id]||null,"
+               "flush:()=>{},haptic:()=>{},notify:null};")
+
+
+@test('coins')
+def t_coins(b):
+    shop_open = "()=>document.getElementById('mShop').classList.contains('open')"
+    # 1. web demo: "Satın alımlar" at the top of the shop has coin packs; parental gate first; demo grant; saved
+    g = Game(b, save([pet('cat', 'Boncuk')], hour=12, veteran=True, level=6, coins=100)); g.start(600); g.all_lines()
+    g.page.click('#bShop'); g.w(300)
+    hs = g.ev("()=>[...document.querySelectorAll('#shopList h3')].map(h=>h.textContent)")
+    ok(hs.index('Satın alımlar') < hs.index('Mama ve bakım'), 'coins: "Satın alımlar" comes before the coin items %s' % hs[:3])
+    ok(g.ev("()=>!!document.querySelector('#shopList [data-buy=\"iap:coins\"]')"), 'coins: shop lists "Altın paketleri" under Satın alımlar')
+    g.page.click('#shopList [data-buy="iap:coins"]'); g.w(300)
+    ok(g.ev("()=>document.getElementById('mIap').classList.contains('open')&&!(document.getElementById('mGate')&&document.getElementById('mGate').classList.contains('open'))"), 'coins: purchase store opens directly (no parental gate before purchases, owner decision)')
+    first = g.ev("()=>document.querySelector('#iapBody h3').textContent")
+    packs = g.ev("()=>[...document.querySelectorAll('#iapBody [data-pack]')].map(b=>b.dataset.pack)")
+    ok(first == 'Altın paketleri' and packs[:3] == COIN_IDS, 'coins: coin packs first when opened from "Altın paketleri" %s' % packs)
+    ok(all(x in packs for x in ['paty_gems_50', 'paty_gems_120', 'paty_gems_300', 'paty_noads']), 'coins: gem packs and No Ads still in the store')
+    ok(g.ev("()=>[...document.querySelectorAll('#iapBody [data-pack^=\"paty_coins\"]')].every(b=>b.textContent==='Demo')"), 'coins: web demo shows "Demo", no hard-coded price')
+    ok('Rastgele ödül satılmaz' in g.ev("()=>document.getElementById('iapBody').textContent"), 'coins: store says no random rewards are sold')
+    g.page.click('#iapBody [data-pack="paty_coins_500"]'); g.w(300)
+    ok(g.S('S.coins') == 600, 'coins: demo grant +500 (coins %s)' % g.S('S.coins'))
+    ok(g.ev("()=>JSON.parse(localStorage.getItem('paty_save_v1')).coins") == 600, 'coins: grant saved at once')
+    ok('Altının: 600' in g.ev("()=>document.getElementById('iapBody').textContent"), 'coins: store balance updated')
+    g.page.click('#iapBody [data-pack="paty_coins_3000"]'); g.w(300)
+    ok(g.S('S.coins') == 3600, 'coins: demo grant +3000')
+    g.page.reload(); g.page.wait_for_function("()=>window.__paty&&window.__paty.S"); g.w(300)
+    ok(g.S('S.coins') == 3600, 'coins: purchased coins survive a restart')
+    g.close('coins-demo')
+    # (__paty is web-only, so the app parts read the save, which every grant writes at once)
+    # 2. App (mocked FlixNative): store prices, Ask to Buy, dedupe by transaction id, restore never re-grants consumables
+    g = Game(b, save([pet('cat', 'Boncuk')], hour=12, veteran=True, level=6, coins=100), native=True, extra=NATIVE_MOCK); g.start(600); g.all_lines()
+    g.page.click('#bShop'); g.w(300); g.page.click('#shopList [data-buy="iap:coins"]'); g.w(300)
+    pr = g.ev("()=>[...document.querySelectorAll('#iapBody [data-pack]')].map(b=>b.dataset.pack+'='+b.textContent)")
+    ok('paty_coins_500=₺49,99' in pr and 'paty_coins_3000=₺199,99' in pr and 'paty_gems_50=…' in pr, 'coins: prices come from the store, "…" until loaded %s' % pr[:4])
+    g.ev("()=>{window.__buyRes.paty_coins_1200='pending';}")
+    g.page.click('#iapBody [data-pack="paty_coins_1200"]'); g.w(400)
+    ok(SV(g,'S.coins') == 100 and 'onay bekliyor' in g.ev("()=>document.getElementById('toast').textContent"), 'coins: Ask to Buy -> "onay bekliyor", nothing granted yet')
+    g.ev("()=>window.__flixGrant('paty_coins_1200','T-ask-1')"); g.w(200)
+    ok(SV(g,'S.coins') == 1300, 'coins: approval later grants the pack once')
+    g.ev("()=>window.__flixGrant('paty_coins_1200','T-ask-1')"); g.w(100)
+    ok(SV(g,'S.coins') == 1300 and 'T-ask-1' in SV(g,'S.txs'), 'coins: the same transaction is never granted twice (S.txs)')
+    g.ev("()=>{window.__buyRes.paty_coins_500='cancelled';}"); g.page.click('#iapBody [data-pack="paty_coins_500"]'); g.w(300)
+    ok(SV(g,'S.coins') == 1300, 'coins: a closed payment sheet grants nothing')
+    c0 = SV(g,'S.coins'); g.page.click('#iapBody [data-restore]'); g.w(400)
+    ok(SV(g,'S.coins') == c0 and SV(g,'S.noAds') is True, 'coins: restore brings back No Ads only, never coin packs')
+    g.page.reload(); g.page.wait_for_function("()=>!!window.__flixGrant"); g.w(500)
+    g.ev("()=>window.__flixGrant('paty_coins_1200','T-ask-1')")
+    ok(SV(g,'S.coins') == 1300, 'coins: transaction ids are in the save (no re-grant after restart)')
+    g.close('coins-native')
+    # 3. the real native-bridge.js against a mock CdvPurchase store: register, deliver before finish, virtual transactions, restore
+    bridge = (ROOT / 'app' / 'www' / 'native-bridge.js').read_text(encoding='utf-8')
+    mock = r"""(()=>{const log=window.__log=[];const H={};const rec=[];window.__rec=rec;
+      const chain={approved(f){H.approved=f;return chain},pending(f){H.pending=f;return chain},verified(f){H.verified=f;return chain},productUpdated(f){H.pu=f;return chain},receiptUpdated(f){H.ru=f;return chain}};
+      window.__H=H;window.CdvPurchase={ErrorCode:{PAYMENT_CANCELLED:6777006},ProductType:{CONSUMABLE:'consumable',NON_CONSUMABLE:'non consumable'},Platform:{APPLE_APPSTORE:'ios-appstore',GOOGLE_PLAY:'android-playstore'},
+        store:{localReceipts:[{transactions:rec}],register(l){window.__reg=l;},when(){return chain},error(){},initialize(){},
+          get(id){return {id,pricing:{price:'P-'+id},getOffer(){return {order(){log.push('order:'+id);return Promise.resolve();}}}}},
+          restorePurchases(){return Promise.resolve();}}};
+      window.__tx=(id,tid,state)=>{const t={transactionId:tid,state:state||'approved',products:[{id}],verify(){log.push('verify:'+tid);H.verified({finish(){log.push('finish:'+tid);}});}};return t;};})();"""
+    g = Game(b, save([pet('cat', 'Boncuk')], hour=12, veteran=True, level=6, coins=0), native=True, extra=mock); g.start(600); g.all_lines()
+    g.ev("src=>{(0,eval)(src);document.dispatchEvent(new Event('deviceready'));}", bridge); g.w(200)
+    reg = g.ev("()=>window.__reg.map(r=>r.id+':'+r.type)")
+    ok(all(('%s:consumable' % i) in reg for i in COIN_IDS), 'bridge: coin packs registered as consumables %s' % reg)
+    g.ev("()=>{window.__oldGrant=window.__flixGrant;window.__flixGrant=(id,tx)=>{window.__log.push('grant:'+tx+':'+(JSON.parse(localStorage.getItem('paty_save_v1')).coins));const r=window.__oldGrant(id,tx);window.__log.push('saved:'+JSON.parse(localStorage.getItem('paty_save_v1')).coins);return r;};}")
+    g.ev("()=>{const t=__tx('paty_coins_3000','R1');__H.approved(t);}"); g.w(100)
+    lg = g.ev("()=>window.__log")
+    ok(SV(g,'S.coins') == 3000 and lg.index('saved:3000') < lg.index('verify:R1') < lg.index('finish:R1'), 'bridge: coins delivered and saved before the transaction is finished %s' % lg)
+    g.ev("()=>{__H.approved(__tx('paty_coins_3000','R1'));}"); g.w(100)
+    ok(SV(g,'S.coins') == 3000, 'bridge: a replayed transaction (next launch) is not granted twice')
+    g.ev("()=>{const p=FlixNative.buy('paty_coins_500');__H.pending(__tx('paty_coins_500','R2','pending'));p.then(r=>window.__pend=r);}"); g.w(100)
+    ok(g.ev("()=>window.__pend") == 'pending' and SV(g,'S.coins') == 3000, 'bridge: Ask to Buy answers pending, nothing granted')
+    g.ev("()=>{__rec.push({transactionId:'virtual.paty_noads',state:'approved',products:[{id:'paty_noads'}]});__H.ru&&__H.ru();}"); g.w(100)
+    ok(not SV(g,'S.noAds'), 'bridge: a virtual.* transaction unlocks nothing (realOwned)')
+    g.ev("()=>{__rec.push({transactionId:'R3',state:'finished',products:[{id:'paty_coins_1200'}]},{transactionId:'R4',state:'finished',products:[{id:'paty_noads'}]});}")
+    ids = g.ev("()=>FlixNative.restore()")
+    ok(ids == ['paty_noads'], 'bridge: restore returns only non-consumables, never coin packs %s' % ids)
+    g.close('coins-bridge')
+    # 4. loot-box rule: the shelter refresh is free on a timer, never coins or gems; odds are shown
+    g = Game(b, save([pet('cat', 'Boncuk')], hour=12, veteran=True, level=10, coins=500, gems=50)); g.start(600); g.all_lines()
+    g.page.click('#bShop'); g.w(300); g.page.click('#shopList [data-buy="adopt"]'); g.w(400)
+    btn = g.ev("()=>{const b=document.querySelector('#adBody [data-ad=\"reroll\"]');return b&&{t:b.textContent,d:b.disabled}}")
+    ok(btn and 'Ücretsiz' in btn['t'] and not btn['d'] and '60' not in btn['t'], 'shelter: refresh button is free %s' % btn)
+    ok('Yaygın %70' in g.ev("()=>document.getElementById('adBody').textContent"), 'shelter: arrival odds still shown')
+    before = g.S('S.shelter.map(a=>a.id).join()'); c0, g0 = g.S('S.coins'), g.S('S.gems')
+    g.page.click('#adBody [data-ad="reroll"]'); g.w(300)
+    ok(g.S('S.shelter.map(a=>a.id).join()') != before and g.S('S.coins') == c0 and g.S('S.gems') == g0, 'shelter: free refresh rolls new pets and costs nothing')
+    btn = g.ev("()=>{const b=document.querySelector('#adBody [data-ad=\"reroll\"]');return {t:b.textContent,d:b.disabled}}")
+    ok(btn['d'] and 'Ücretsiz yenileme' in btn['t'], 'shelter: next free refresh waits %s' % btn)
+    s1 = g.S('S.shelter.map(a=>a.id).join()'); g.ev("()=>document.querySelector('#adBody [data-ad=\"reroll\"]').click()"); g.w(200)
+    ok(g.S('S.shelter.map(a=>a.id).join()') == s1, 'shelter: no second refresh before the timer')
+    g.ev("()=>__paty.save()")
+    ok(g.ev("()=>JSON.parse(localStorage.getItem('paty_save_v1')).shRefreshAt") is not None, 'shelter: refresh time is in the save')
+    g.page.reload(); g.page.wait_for_function("()=>window.__paty&&window.__paty.S"); g.w(300)
+    g.ev("()=>{__paty.S.gm+=__paty.BAL.SHELTER_FREE_EVERY-1;}")
+    g.page.click('#bStart'); g.w(500); g.all_lines()
+    g.page.click('#bShop'); g.w(300); g.page.click('#shopList [data-buy="adopt"]'); g.w(400)
+    ok(g.ev("()=>document.querySelector('#adBody [data-ad=\"reroll\"]').disabled"), 'shelter: timer survives a restart (still waiting 1 min before)')
+    g.ev("()=>{__paty.S.gm+=2;}"); g.page.click('#adClose'); g.w(200); g.page.click('#bShop'); g.w(300); g.page.click('#shopList [data-buy="adopt"]'); g.w(400)
+    ok(not g.ev("()=>document.querySelector('#adBody [data-ad=\"reroll\"]').disabled"), 'shelter: free again after BAL.SHELTER_FREE_EVERY')
+    g.close('coins-shelter')
+    # 5. loot-box rule: the neighbour gift (coins) gives the sticker the shop announces, in a fixed order
+    g = Game(b, save([pet('cat', 'Boncuk')], hour=12, veteran=True, level=8, coins=500)); g.start(600); g.all_lines()
+    for k in range(2):
+        g.page.click('#bShop'); g.w(300)
+        d = g.ev("()=>document.querySelector('#shopList [data-buy=\"gift\"]').closest('.item').querySelector('small').textContent")
+        nm = d.split('sıradaki çıkartmayı versin: ')[1].split('. Bugün')[0]
+        a0 = g.ev("()=>Object.keys(__paty.S.album)")
+        g.page.click('#shopList [data-buy="gift"]'); g.w(300)
+        new = [k for k in g.ev("()=>Object.keys(__paty.S.album)") if k not in a0]
+        ok(len(new) == 1 and new[0].split(':', 1)[1] == nm, 'neighbour gift: got the announced sticker "%s" %s' % (nm, new))
+    g.close('coins-gift')
+    # 6. scan: no coin/gem spending may lead to Math.random (directly or through a called function); only cosmetic helpers allowed
+    import re
+    src = (ROOT / 'src' / 'game.js').read_text(encoding='utf-8')
+    defs = {}
+    for m in re.finditer(r'(?:^|\n)\s*(?:async\s+)?function\s+(\w+)\s*\(', src):
+        start = m.end(); depth = 0; i = src.index('{', start)
+        for j in range(i, len(src)):
+            if src[j] == '{': depth += 1
+            elif src[j] == '}':
+                depth -= 1
+                if depth == 0: defs[m.group(1)] = src[i:j + 1]; break
+    for m in re.finditer(r'(?:^|\n)\s*const\s+(\w+)\s*=\s*(?:\([^)]*\)|\w+)\s*=>([^\n]*)', src): defs.setdefault(m.group(1), m.group(2))
+    COSMETIC = {'puff', 'puffAt', 'blip', 'jingle', 'toast', 'say', 'refresh', 'save', 'renderShop', 'renderAdopt', 'renderIAP', 'closeM', 'openM', 'haptic', 'bubble',
+                'goTo', 'goAny', 'toRoom', 'wake', 'addXP', 'tr', 'scrollIntoView', 'parentGate'}
+    RAND = re.compile(r'Math\.random|\brnd\(|rollAnimal|rollRar|fillShelter|newShelterDay')
+    def reaches(name, seen, depth):
+        if name in COSMETIC or name in seen or depth > 4 or name not in defs: return None
+        seen.add(name); body = defs[name]
+        if RAND.search(body): return name
+        for c in set(re.findall(r'\b([A-Za-z_]\w*)\(', body)):
+            r = reaches(c, seen, depth + 1)
+            if r: return name + '>' + r
+        return None
+    bad = []
+    lines = src.split('\n')
+    spend = [i for i, l in enumerate(lines) if re.search(r'S\.(coins|gems)\s*-=', l)]
+    for i in spend:
+        l = lines[i]
+        # the statement that spends: the rest of the line after the deduction
+        tail = l[re.search(r'S\.(coins|gems)\s*-=', l).start():]
+        if RAND.search(tail): bad.append('line %d: random right after spending' % (i + 1)); continue
+        for c in set(re.findall(r'\b([A-Za-z_]\w*)\(', tail)):
+            r = reaches(c, set(), 0)
+            if r: bad.append('line %d -> %s' % (i + 1, r))
+    ok(len(spend) >= 10 and not bad, 'loot-box scan: no coin/gem purchase reaches Math.random (%d spending lines) %s' % (len(spend), bad[:5]))
+
+
+TESTS = [t_suffix, t_night, t_days, t_sleepclose, t_careclose, t_bowl, t_search, t_kick, t_petspam, t_native, t_migration, t_gate, t_misc, t_notif, t_balance, t_interstitial, t_coins]
 TESTS += [t_minigames]  # MINI GAMES
 with sync_playwright() as pw:
     b = pw.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])

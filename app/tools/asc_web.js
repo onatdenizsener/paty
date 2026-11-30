@@ -136,7 +136,7 @@
       try {
         let iap = have[pid];
         if (!iap) {
-          iap = (await post('/v2/inAppPurchases', { data: { type: 'inAppPurchases', attributes: { name: p.refName, productId: pid, inAppPurchaseType: p.type, reviewNote: M.iapReviewNote, familySharable: false }, relationships: { app: rel('apps', app.id) } } })).data;
+          iap = (await post('/v2/inAppPurchases', { data: { type: 'inAppPurchases', attributes: { name: p.refName, productId: pid, inAppPurchaseType: p.type, reviewNote: p.reviewNote || M.iapReviewNote, familySharable: false }, relationships: { app: rel('apps', app.id) } } })).data;
           log('IAP', pid + ' oluşturuldu');
         }
         const iid = iap.id;
@@ -170,7 +170,7 @@
         }
         let rs = null; try { rs = (await get('/v2/inAppPurchases/' + iid + '/appStoreReviewScreenshot')).data; } catch (e) {}
         if (!rs || !['COMPLETE', 'UPLOAD_COMPLETE'].includes((rs.attributes.assetDeliveryState || {}).state)) {
-          const f = 'appstore/iap_review.png';
+          const f = p.reviewScreenshot || 'appstore/iap_review.png'; // listed in appstore/assets.json
           const r = (await post('/v1/inAppPurchaseAppStoreReviewScreenshots', { data: { type: 'inAppPurchaseAppStoreReviewScreenshots', attributes: { fileName: A[f].name, fileSize: A[f].size }, relationships: { inAppPurchaseV2: rel('inAppPurchases', iid) } } })).data;
           await upload(r, f);
           log('IAP görsel', pid);
