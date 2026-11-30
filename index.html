@@ -936,7 +936,7 @@ function advance(){if(!D.cur)return;const m=D.cur;D.cur=null;clearHL();chEl.inne
 function flixWants(){return D.q.length>0||!!D.cur||(S.tut>0&&S.tut<99)||!!F.job||F.jobs.length>0;}
 // Flix waits at the spot farthest from the pets in the room, so he never stands in front of them while he talks.
 function idleSpot(){
-  const y=S.view==='salon'?94:98,cands=S.view==='salon'?[24,62,112]:[22,74,128];
+  const y=S.view==='salon'?94:98,cands=S.view==='salon'?(hasF('sofa')||hasF('tv')?[74,96,118]:[24,62,112]):[22,74,128]; // furni: not behind the sofa / in front of the TV
   const ps=S.pets.filter(p=>alive(p)&&p.room===S.view&&(hab(p)==='floor'||(hab(p)==='cage'&&p.out)));
   if(!ps.length)return [cands[1]+Math.random()*8,y];
   let best=cands[0],bd=-1;cands.forEach(cx=>{const d=Math.min(...ps.map(p=>Math.abs(p.x-cx)));if(d>bd){bd=d;best=cx;}});
@@ -1602,7 +1602,7 @@ function furFlix(dt,want){
     if(F._go){if(moveF(dt,40))F._go=false;}else{F.dir=-1;if(Math.random()<dt*.35)puff(F.x-8,F.y-46,'note',1,{room:'salon'});}
     return true;}
   if(F.state==='off'&&!want&&S.started&&S.view==='salon'&&F._tvRoll&&tvWatchers().length&&!F.job&&!F.jobs.length){
-    F._tvRoll=false;F.room='salon';F.x=-18;F.y=112;F.dir=1;F.state='tv';F._go=true;F.tx=120;F.ty=96;return true;}
+    F._tvRoll=false;F.room='salon';F.x=-18;F.y=112;F.dir=1;F.state='tv';F._go=true;F.tx=94;F.ty=92;return true;}
   return false;}
 // ---- status line and panel hint
 function furStatus(p){
