@@ -404,6 +404,8 @@ const BAL={
   SPA_LV:3,SPA_PRICE:40,SPA_CD:12*60,SPA_LAST:8*60,SPA_JOY:.7, // pet spa: price, wait per pet, how long the shine lasts, happiness drops this much slower
   GIFT_LV:5,GIFT_PRICE:60,GIFT_DAY:2, // neighbour gift: a new album sticker (1 gem once the album is complete), this many per day
   GARDEN_GEMS:20,ATTIC_GEMS:60, // open a room at once with gems instead of coins (the level is still needed)
+  // ---- coins (coin packs can be bought): nothing bought with coins or gems may be random (no loot box) ----
+  SHELTER_FREE_EVERY:4*60,  // the shelter can be refreshed for free this often (minutes); it never costs coins or gems
 };
 
 // ================= TURKISH SUFFIXES =================
@@ -1710,11 +1712,13 @@ const giftLeft=()=>BAL.GIFT_DAY-(S.giftDay&&S.giftDay.d===dayIdx()?S.giftDay.n:0
 let gemAsk=null; // a gem purchase needs a second tap ("Emin misin?") within a few seconds
 const gemLbl=(id,g)=>gemAsk&&gemAsk.id===id&&performance.now()-gemAsk.t<6000?tr('Emin misin?')+` ${gemImg} ${g}`:`${gemImg} ${g}`;
 function gemOK(id){if(gemAsk&&gemAsk.id===id&&performance.now()-gemAsk.t<6000){gemAsk=null;return true;}gemAsk={id,t:performance.now()};blip(880,.04);renderShop();return false;}
-// The neighbour gives a sticker you have not seen yet (kinds you can already adopt come first); with a complete album, a gem.
-function neighbourGift(){const all=Object.keys(SP).flatMap(k=>albumList(k).map(e=>Object.assign({kind:k},e))).filter(e=>!S.album[e.key]);
-  const near=all.filter(e=>SP[e.kind].lv<=S.level),pool=near.length?near:all;
-  if(!pool.length){S.gems=(S.gems||0)+1;say('Albümün tamam! Komşun hediyen için çok sevindi ve sana 1 elmas verdi.');return;}
-  const e=rnd(pool);S.album[e.key]=1;S.albumNew=true;say(tr('Komşun hediyen için çok sevindi ve albümüne yeni bir çıkartma verdi:')+' '+tr(e.n)+'!',{raw:true});}
+// The neighbour gives the NEXT sticker you have not seen yet, in a fixed album order (kinds you can already adopt come first);
+// with a complete album, a gem. Coins can be bought, so this is never random: the shop shows which sticker comes next (no loot box).
+function nextGiftSticker(){const all=Object.keys(SP).flatMap(k=>albumList(k).map(e=>Object.assign({kind:k},e))).filter(e=>!S.album[e.key]);
+  const near=all.filter(e=>SP[e.kind].lv<=S.level);return (near.length?near:all)[0]||null;}
+function neighbourGift(){const e=nextGiftSticker();
+  if(!e){S.gems=(S.gems||0)+1;say('Albümün tamam! Komşun hediyen için çok sevindi ve sana 1 elmas verdi.');return;}
+  S.album[e.key]=1;S.albumNew=true;say(tr('Komşun hediyen için çok sevindi ve albümüne yeni bir çıkartma verdi:')+' '+tr(e.n)+'!',{raw:true});}
 function renderShop(){
   const L=document.getElementById('shopList');
   // balance stays visible while scrolling; free coins and gem packs come first
@@ -1723,6 +1727,7 @@ function renderShop(){
   h+='<h3>Ücretsiz altın</h3>';
   h+=shopItem(IC.tv,'Reklam izle',`+30 altın. Bugün ${5-S.ads}/5 hakkın kaldı.`,0,'ad',S.ads>=5,'İzle');
   h+='<h3>Satın alımlar</h3>';
+  h+=shopItem(IC.coin,'Altın paketleri',`Altının: ${S.coins}`,0,'iap:coins',false,'Gör');
   h+=shopItem(IC.gem,'Elmas paketleri',`Elmasın: ${S.gems||0}`,0,'iap',false,'Gör');
   if(!S.noAds)h+=shopItem(IC.tv,'Reklamsız','Oyun aralarında çıkan reklamları kalıcı olarak kaldırır. Ödüllü reklamlar isteğe bağlı kalır.',0,'iap',false,'Gör');
   h+='<h3>Mama ve bakım</h3>';
@@ -1758,7 +1763,8 @@ function renderShop(){
   else S.pets.filter(alive).forEach(p=>{const cd=spaLeft(p);h+=shopItem(pIcon(p,false),`<span data-noi18n>${esc(p.name)}</span>`,cd>0?`Tekrar spa: ${fmtH(cd)}`:spaOn(p)?'Işıl ışıl!':'Spaya hazır',BAL.SPA_PRICE,'spa:'+p.id,cd>0||S.coins<BAL.SPA_PRICE,cd>0?fmtH(cd):null);});
   const gl=giftLeft();
   h+='<h3>Komşular</h3>';
-  h+=shopItem(giftImg(),'Komşuya hediye',S.level<BAL.GIFT_LV?'Komşuna kurabiye götür, albümüne bir çıkartma versin.':`Komşuna kurabiye götür, albümüne yeni bir çıkartma versin. Bugün ${gl}/${BAL.GIFT_DAY} hakkın kaldı.`,BAL.GIFT_PRICE,'gift',S.level<BAL.GIFT_LV||gl<=0||S.coins<BAL.GIFT_PRICE,S.level<BAL.GIFT_LV?lockLbl(BAL.GIFT_LV):null);
+  const nx=S.level<BAL.GIFT_LV?null:nextGiftSticker();
+  h+=shopItem(giftImg(),'Komşuya hediye',S.level<BAL.GIFT_LV?'Komşuna kurabiye götür, albümüne bir çıkartma versin.':nx?`Komşuna kurabiye götür, albümüne sıradaki çıkartmayı versin: ${nx.n}. Bugün ${gl}/${BAL.GIFT_DAY} hakkın kaldı.`:`Albümün tamam: komşun her hediyeye 1 elmas verir. Bugün ${gl}/${BAL.GIFT_DAY} hakkın kaldı.`,BAL.GIFT_PRICE,'gift',S.level<BAL.GIFT_LV||gl<=0||S.coins<BAL.GIFT_PRICE,S.level<BAL.GIFT_LV?lockLbl(BAL.GIFT_LV):null);
   h+=`<p class="note">Altın: ${S.coins} · Mutlu dostlar (egzotikler 2 kat), görevler ve mini oyunlar altın kazandırır. Elmas: seviye atlayınca, görevlerden, başarılardan ve albümden; egzotik dostlar, özel duvar kâğıtları ve odaları hemen açmak için.</p>`;
   L.innerHTML=h;
   if(S.tut<99&&!S.toys.length&&S.pets.length){const b=L.querySelector(`[data-buy="${tutToy()}"]`);if(b){const it=b.closest('.item');it.classList.add('pulse');setTimeout(()=>it.scrollIntoView({block:'center'}),60);}}
@@ -1767,7 +1773,7 @@ document.getElementById('shopList').onclick=e=>{const b=e.target.closest('[data-
   if(id==='ad'){closeM('mShop');rewardedAd().then(r=>{if(r==='rewarded'){S.coins+=30;S.ads++;jingle([784,988,1175]);toast('+30 altın');refresh();save();}});return;}
   if(id==='adopt'){closeM('mShop');openAdopt(S.pets.length?'shelter':true);return;}
   if(id==='exotic'){closeM('mShop');openAdopt('exotic');return;}
-  if(id==='iap'){openIAP();return;}
+  if(id==='iap'||id==='iap:coins'){openIAP(id==='iap:coins'?'coins':'gems');return;}
   if(id.startsWith('w:')){const wid=id.slice(2),r=Object.keys(WALLS).find(k=>WALLS[k].some(w=>w.id===wid)),w=r&&WALLS[r].find(x=>x.id===wid);if(!w||!roomOpen(r)||S.level<w.lv&&!wallOwned(w))return;
     if(!wallOwned(w)){if(w.g){if((S.gems||0)<w.g||!gemOK(id))return;S.gems-=w.g;}else{if(S.coins<w.p)return;S.coins-=w.p;}S.walls.push(w.id);addXP(4);}
     S.wall[r]=w.id;S.view=r;toast(`${w.n}: ${ROOMS[r].n} yenilendi`);}
@@ -1966,6 +1972,8 @@ function shelterTick(){
   if(!S.shelter||S.shelterDay!==dayIdx()){newShelterDay(false);return;}
   if(S.gm>=S.nextArrival){S.nextArrival=S.gm+180+Math.random()*240;fillShelter(1,true);}
 }
+// minutes until the next free shelter refresh (0 = available now)
+const shFreeLeft=()=>S.shRefreshAt==null?0:Math.min(BAL.SHELTER_FREE_EVERY,Math.max(0,BAL.SHELTER_FREE_EVERY-(S.gm-S.shRefreshAt)));
 const rarBadge=r=>`<span class="rar" style="background:${RAR[r].c}">${RAR[r].n}</span>`;
 const priceOf=a=>Math.round(SP[a.kind].price*RAR[a.rar].x/5)*5;
 
@@ -2004,8 +2012,9 @@ function renderAdopt(){
   B.innerHTML=`<p style="font-size:14px;margin-bottom:8px">Bugün barınakta bunlar var. Her gün yenileri gelir; nadir cinsler seyrek düşer! <small style="color:var(--slate)">(Evde ${n}/${mx} dost)</small></p>
     <div class="pick sgrid">${S.shelter.map((a,i)=>`<div class="pc sp ${a.rar>=3?'ex':''}" data-sh="${i}"><img src="${spImg(a.kind,a.coat)}" alt=""><b>${esc(a.breed)}</b>
       <small>${rarBadge(a.rar)}<br>${TR[a.trait].n} · ${coinImg} ${priceOf(a)}</small></div>`).join('')}</div>
-    <div class="foot">${n>=mx?'<button class="c3" disabled>Evde yer yok, yenileme kapalı</button>':`<button class="c3" data-ad="reroll">Barınağı yenile · ${coinImg} 60</button>`}</div>
+    <div class="foot">${n>=mx?'<button class="c3" disabled>Evde yer yok, yenileme kapalı</button>':shFreeLeft()>0?`<button class="c3" data-ad="reroll" disabled>Ücretsiz yenileme: ${fmtH(shFreeLeft())}</button>`:'<button class="c3" data-ad="reroll">Barınağı yenile · Ücretsiz</button>'}</div>
     <p class="note">Gelme olasılıkları: Yaygın %70 · Sıradışı %22 · Nadir %7 · Efsanevi %1</p>
+    <p class="note"><span>Yeni dostlar kendiliğinden gelir; barınağı birkaç saatte bir ücretsiz yenileyebilirsin.</span> <span>Barınak hiçbir zaman altın ya da elmasla yenilenmez. Sahiplenirken kimi aldığını her zaman görürsün.</span></p>
     <p class="note">Kedi ve köpeğin yanında, seviyen arttıkça hamster, balık, kuş, tavşan ve sincap da gelir. Egzotik türler mağazadaki Egzotik dükkanda.</p>`;
 }
 function candStep(B){const sp=SP[A.kind];A.cands.forEach(c=>seeAlbum(c.kind,c.breed));
@@ -2019,7 +2028,8 @@ document.getElementById('adBody').onclick=e=>{
   const c=e.target.closest('[data-cand]');if(c){A.pick=+c.dataset.cand;blip(740,.04);renderAdopt();return;}
   const b=e.target.closest('[data-ad]');if(!b)return;const act=b.dataset.ad;
   if(act==='iap'){openIAP();return;}
-  if(act==='reroll'){if(S.pets.filter(home).length>=maxPets()){toast(`Evde yer kalmadı (${maxPets()} dost). Seviye atladıkça artar.`);return;}if(S.coins<60){toast('Yeterli altının yok');return;}S.coins-=60;S.shelter=[];for(let i=0;i<shelterSize();i++)S.shelter.push(rollAnimal());blip(990,.05);renderAdopt();refresh();save();
+  // free refresh on a timer: never coins or gems, because a random pet bought with currency would be a loot box
+  if(act==='reroll'){if(S.pets.filter(home).length>=maxPets()){toast(`Evde yer kalmadı (${maxPets()} dost). Seviye atladıkça artar.`);return;}if(shFreeLeft()>0)return;S.shRefreshAt=S.gm;S.shelter=[];for(let i=0;i<shelterSize();i++)S.shelter.push(rollAnimal());blip(990,.05);renderAdopt();refresh();save();
     const best=S.shelter.reduce((m,a)=>a.rar>m.rar?a:m,S.shelter[0]);if(best.rar>=2)toast(`${RAR[best.rar].n} bir ${best.breed} geldi!`);return;}
   if(act==='back'){if(A.step===2&&A.mode==='shelter')A.step=0;else A.step--;renderAdopt();return;}
   if(act==='next'){toName();return;}
@@ -2060,24 +2070,35 @@ document.getElementById('mPet').addEventListener('click',e=>{const b=e.target.cl
 
 // ---- gem store: App Store purchases in the app (native-bridge.js), a marked demo on the web ----
 // Product ids must match App Store Connect exactly (appstore/metadata.json). Prices always come from the store.
-const PRODUCTS={paty_gems_50:{g:50},paty_gems_120:{g:120,tag:'+%20'},paty_gems_300:{g:300,tag:'En avantajlı'},paty_noads:{noads:true}};
+// Coin packs (c) mirror the gem packs; coins only ever buy exactly what you see (no random reward is sold for coins or gems).
+const PRODUCTS={paty_coins_500:{c:500},paty_coins_1200:{c:1200,tag:'+%20'},paty_coins_3000:{c:3000,tag:'En avantajlı'},
+  paty_gems_50:{g:50},paty_gems_120:{g:120,tag:'+%20'},paty_gems_300:{g:300,tag:'En avantajlı'},paty_noads:{noads:true}};
 // The store hands every approved purchase here once (per transaction id); it is saved before the purchase is finished.
 window.__flixGrant=(id,tx)=>{
   if(!S)return false;const p=PRODUCTS[id];if(!p)return;
   if(tx){S.txs=S.txs||[];if(S.txs.includes(tx))return;S.txs.push(tx);if(S.txs.length>300)S.txs.splice(0,S.txs.length-300);}
   if(p.g){S.gems=(S.gems||0)+p.g;jingle([784,988,1175,1568]);toast(`+${p.g} elmas`);haptic(40);}
+  if(p.c){S.coins=(S.coins||0)+p.c;jingle([784,988,1175,1568]);toast(`+${p.c} altın`);haptic(40);}
   if(p.noads){if(!S.noAds)toast('Reklamsız aktif. Teşekkürler!');S.noAds=true;if(window.FlixAds)window.FlixAds.setAdsRemoved(true);}
   save();refresh();if(document.getElementById('mIap').classList.contains('open'))renderIAP();if(document.getElementById('mShop').classList.contains('open'))renderShop();if(A&&A.mode==='exotic')renderAdopt();
 };
 function priceLabel(id){if(!NATIVE)return 'Demo';const n=NAT();return (n&&n.price(id))||'…';}
+// The purchase modal: coin packs, gem packs and No Ads. iapFocus ('coins' | 'gems') puts the section the player came for first.
+let iapFocus='gems';
+function iapRow(id){const k=PRODUCTS[id];const ic=k.noads?IC.tv:k.c?IC.coin:IC.gem;
+  const nm=k.noads?'Reklamsız':k.c?k.c+' altın':k.g+' elmas';
+  const d=k.noads?'Oyun aralarında çıkan reklamlar kalkar. Ödüllü reklamlar isteğe bağlı kalır. Tek seferlik.':k.c?'Mama, oyuncak, dekor, duvar kâğıdı, spa ve barınak dostları için':'Egzotik dostlar, özel duvar kâğıtları ve odalar için';
+  return `<div class="item"><img src="${ic}" alt=""><div class="d"><b>${nm}</b>${k.tag?` <span class="rar" style="background:#ffcd75">${k.tag}</span>`:''}<br><small>${d}</small></div><button data-pack="${id}">${priceLabel(id)}</button></div>`;}
 function renderIAP(){
-  const ids=Object.keys(PRODUCTS).filter(id=>!(PRODUCTS[id].noads&&S.noAds));
-  document.getElementById('iapBody').innerHTML=`<p style="font-size:14px;margin-bottom:6px">Elmaslar egzotik dostlar, özel duvar kâğıtları ve odaları hemen açmak için kullanılır. Seviye atlayınca ve görevlerden de elmas kazanırsın. Elmasın: <b>${S.gems||0}</b></p>`+
-    ids.map(id=>{const k=PRODUCTS[id];return `<div class="item"><img src="${k.noads?IC.tv:IC.gem}" alt=""><div class="d"><b>${k.noads?'Reklamsız':k.g+' elmas'}</b>${k.tag?` <span class="rar" style="background:#ffcd75">${k.tag}</span>`:''}<br><small>${k.noads?'Oyun aralarında çıkan reklamlar kalkar. Ödüllü reklamlar isteğe bağlı kalır. Tek seferlik.':'Egzotik dostlar, özel duvar kâğıtları ve odalar için'}</small></div><button data-pack="${id}">${priceLabel(id)}</button></div>`;}).join('')+
-    (S.noAds?'<p class="note">Reklamsız paket aktif.</p>':'')+
+  const ids=Object.keys(PRODUCTS),coins=ids.filter(id=>PRODUCTS[id].c),gems=ids.filter(id=>PRODUCTS[id].g);
+  const secC=`<h3>Altın paketleri</h3><p style="font-size:14px;margin-bottom:6px">Altınla mama, oyuncak, dekor, duvar kâğıdı, spa ve barınaktaki dostlar alınır. Ne aldığını her zaman önceden görürsün. Altının: <b>${S.coins||0}</b></p>`+coins.map(iapRow).join('');
+  const secG=`<h3>Elmas paketleri</h3><p style="font-size:14px;margin-bottom:6px">Elmaslar egzotik dostlar, özel duvar kâğıtları ve odaları hemen açmak için kullanılır. Seviye atlayınca ve görevlerden de elmas kazanırsın. Elmasın: <b>${S.gems||0}</b></p>`+gems.map(iapRow).join('');
+  document.getElementById('iapBody').innerHTML=(iapFocus==='coins'?secC+secG:secG+secC)+
+    (S.noAds?'<p class="note">Reklamsız paket aktif.</p>':'<h3>Reklamsız</h3>'+iapRow('paty_noads'))+
+    '<p class="note">Rastgele ödül satılmaz: altın ve elmasla yalnızca seçtiğin şey doğrudan alınır.</p>'+
     (NATIVE?'<div class="setrow"><button class="dark" data-restore="1">Satın alımları geri yükle</button></div>':'<p class="note">Web sürümü: bu bir demo, gerçek ödeme alınmaz. Uygulamada ödeme App Store üzerinden yapılır.</p>');
 }
-function openIAP(){renderIAP();openM('mIap');} // no parental gate before purchases (owner decision); Apple's own purchase sheet asks for confirmation
+function openIAP(focus){iapFocus=focus==='coins'?'coins':'gems';renderIAP();openM('mIap');} // no parental gate before purchases (owner decision); Apple's own purchase sheet asks for confirmation
 // ---- parental gate: before the gem / No Ads store and before any link that leaves the game.
 // An adult answers a multiplication written in words and then holds the button for 3 seconds (App Store style).
 const NUMW=['','bir','iki','üç','dört','beş','altı','yedi','sekiz','dokuz'];
@@ -2372,7 +2393,7 @@ function openLegal(){
   lb.innerHTML=`<h4>Özet</h4>
   <p>Paty, Flix Toys tarafından geliştirilmiştir. Oyunda hesap açılmaz; ad, e-posta, konum gibi kişisel bilgiler istenmez. Oyun ilerlemen yalnızca cihazında saklanır.</p>
   <p><b>Reklamlar:</b> Google AdMob reklamları gösterilir. Kişiselleştirilmiş reklam için önce izin istenir; Avrupa'da tercihini Ayarlar > Gizlilik Seçenekleri'nden değiştirebilirsin.</p>
-  <p><b>Satın almalar:</b> Apple App Store üzerinden yapılır; ödeme bilgilerin bize ulaşmaz. Rastgele ödül satılmaz; elmaslarla yalnızca seçtiğin şey doğrudan alınır (egzotik dostlar, özel duvar kâğıtları, odaları hemen açmak).</p>
+  <p><b>Satın almalar:</b> Apple App Store üzerinden yapılır; ödeme bilgilerin bize ulaşmaz. Gerçek parayla rastgele ödül satılmaz: altın ve elmasla yalnızca seçtiğin şey doğrudan alınır, barınak yenilemesi ücretsizdir.</p>
   <p><b>Bildirimler:</b> İzin verirsen hatırlatmalar cihazında oluşturulur, hiçbir sunucuya gönderilmez.</p>
   <p><b>Çocuklar:</b> Paty genel kitleye yöneliktir, özellikle çocuklara yönelik değildir. Çocuklar için ebeveyn gözetimi önerilir. Satın almalardan ve oyundan çıkan bağlantılardan önce ebeveyn kontrolü sorulur. Bilerek çocuklardan kişisel veri toplamayız.</p>
   <h4>Belgeler</h4><div class="lk">${LEGAL_LINKS.map(([n,u])=>`<button class="dark" data-url="${u}">${n} <span>↗</span></button>`).join('')}</div>

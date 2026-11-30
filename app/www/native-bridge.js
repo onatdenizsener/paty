@@ -1,5 +1,5 @@
 /* Paty native bridge (Capacitor 8). The game calls window.FlixNative.{buy, restore, price, flush, haptic, notify}.
-   On the web this file does nothing and the gem store runs as a clearly marked demo.
+   On the web this file does nothing and the purchase store (coin packs, gem packs, No Ads) runs as a clearly marked demo.
    In the iOS / Android app it connects to:
      - cordova-plugin-purchase (CdvPurchase v13): App Store / Google Play in-app purchases
      - @capacitor/haptics, @capacitor/status-bar, @capacitor/local-notifications
@@ -12,7 +12,9 @@
      3. Ask to Buy: buy() answers 'pending', the goods come later through approved().
      4. Closing the payment sheet is not an error ('cancelled', the game shows nothing); a store that cannot be reached
         is 'unavailable' (the game says so). Prices always come from the store, never hard-coded in the app.
-     5. "Restore Purchases" is in Settings and in the gem store (Apple guideline 3.1.1). */
+     5. "Restore Purchases" is in Settings and in the purchase store (Apple guideline 3.1.1). It only returns non-consumables
+        (No Ads); coin and gem packs are consumables and are never granted again by a restore.
+     6. No random reward is ever sold: coins and gems only buy exactly what the player sees (no loot box). */
 (function () {
   const Cap = window.Capacitor;
   if (!Cap || !Cap.isNativePlatform || !Cap.isNativePlatform()) return;
@@ -20,7 +22,8 @@
   const P = Cap.Plugins || {};
 
   // Product ids must match App Store Connect exactly (appstore/metadata.json).
-  const CONSUMABLE = ['paty_gems_50', 'paty_gems_120', 'paty_gems_300'];
+  // Consumables (coin and gem packs) are never restored: each transaction is delivered once (S.txs) and finished.
+  const CONSUMABLE = ['paty_coins_500', 'paty_coins_1200', 'paty_coins_3000', 'paty_gems_50', 'paty_gems_120', 'paty_gems_300'];
   const NON_CONSUMABLE = ['paty_noads'];
 
   let store = null; const pending = {}; const waiting = []; const deferred = new Set();
