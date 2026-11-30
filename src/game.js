@@ -809,6 +809,7 @@ function sleepy(p){return p.energy<20||(isNight()&&p.trait!=='gece'&&p.energy<70
 function think(p){
   const h=hab(p);
   if(p.sick)bubble(p,'sick');
+  if(moodThink(p))return; // furni: moods
   if(h==='terra'){
     if(sleepy(p)){goSleep(p);return;}
     const fy=TERRA.y+TERRA.h-2;
@@ -851,6 +852,7 @@ function think(p){
 function arrive(p){
   const g=p.goal;p.goal=null;
   if(g&&g.fur){furArrive(p,g);return;} // furni
+  if(g&&g.mood){moodBegin(p);return;}
   if(g==='leave'){p.state='gone_out';p.timer=1.6;if(hab(p)==='cage')S.winOpen=2;else{S.doorOpen=1.8;S.doorRoom=p.room;}blip(196,.25,'triangle',.07);return;}
   if(g&&g.room){p.room=g.room;const [ex,ey]=EXIT[g.room].garden;p.x=ex;p.y=ey;p.state='idle';p.timer=.6;if(g.then)g.then();return;}
   if(g==='eat'){if(S.bowls[p.id]){p.state='eat';p.timer=hab(p)==='floor'?3:2;p.dir=hab(p)==='cage'?1:-1;}else{p.state='idle';p.timer=1;}return;}
@@ -1089,7 +1091,7 @@ const FURN={
 // How much each species likes each piece (0 / missing = never by itself). Hamsters, fish, birds and terrarium pets keep to their homes.
 const FPREF={cat:{sofa:2,tv:1.5,cattree:5,dogbed:.3,bench:1,beanbag:3,tent:3},dog:{sofa:4,tv:2,dogbed:5,bench:2,pool:5,beanbag:2,tent:.5},
  rabbit:{sofa:1,tv:.5,dogbed:1,bench:1,beanbag:1,tent:2},hedgehog:{tent:3,beanbag:1,dogbed:1},fennec:{sofa:2,tv:1,dogbed:2,bench:1,tent:2,cattree:1},
- squirrel:{cattree:4,bench:2,sofa:.5},redpanda:{cattree:3,sofa:2,beanbag:2,tv:1,tent:1},chameleon:{cattree:2},hamster:{beanbag:.5}};
+ squirrel:{cattree:4,bench:2,sofa:.5},redpanda:{cattree:3,sofa:2,beanbag:2,tv:1,tent:1},chameleon:{cattree:2},hamster:{}};
 const SIT_ANY=['sofa','bench','beanbag','dogbed','tent','tv']; // anyone sits here when you send it (tap the furniture)
 const FURN_HINT={sofa:'Koltuk geldi! Dostların üstünde kestirir. Küsen bir kedi arkasına saklanırsa onu iki kez sev, hemen barışırsınız.',
  tv:'Televizyon hazır! Ekrana dokun, dostlar başına toplansın. Mobilyaya dokunursan seçili dostun oraya gider.',
@@ -1100,14 +1102,15 @@ const hasF=k=>S.decor.includes(k)&&!!FURN[k];
 const furIn=r=>Object.keys(FURN).filter(k=>hasF(k)&&DECOR[k].room===r);
 const fpref=(p,k)=>(FPREF[p.kind]||{})[k]||0;
 // A pet is "on" furniture while it uses, sleeps on or hides at one of its spots (and stands exactly there).
-function onFur(p){if(!p.fur||!hasF(p.fur)||DECOR[p.fur].room!==p.room||!['fur','sleep','hide'].includes(p.state))return null;
+function onFur(p){if(!p.fur||!hasF(p.fur)||DECOR[p.fur].room!==p.room||!['fur','sleep','hide','mood'].includes(p.state))return null;
   const s=FURN[p.fur].spots[p.fsp];if(!s||Math.abs(p.x-s.x)>1||Math.abs(p.y-s.y)>1)return null;return s;}
-function claims(q,k,sk){return q.fur===k&&q.fsp===sk&&alive(q)&&(['fur','sleep','hide'].includes(q.state)||(q.state==='walk'&&q.goal&&q.goal.fur===k));}
+function claims(q,k,sk){return q.fur===k&&q.fsp===sk&&alive(q)&&(['fur','sleep','hide','mood'].includes(q.state)||(q.state==='walk'&&q.goal&&q.goal.fur===k));}
 const spotFree=(k,sk,p)=>!S.pets.some(q=>q!==p&&claims(q,k,sk));
-function furTarget(p){const s=onFur(p);if(!s)return 0;
+function furTarget(p){if(p.state==='mood'&&p._toy){const o=S.toys.find(t=>t.id===p._toy&&t.room===p.room);if(o&&Math.abs(p.x-o.x)<1)return (o.y-SPR[o.id].length*2+3)-(p.y-dims(p).h);}
+  const s=onFur(p);if(!s)return 0;
   if(s.top!=null){const hh=dims(p).h;return s.top-(p.y-hh)-(p.state==='hide'&&p._peekT>0?5:0);}return s.lift||0;}
-function furBob(p){if(p.state!=='fur')return 0;const a=p.fact;
-  if(a==='hug')return -Math.abs(Math.round(Math.sin(p.anim*10)*4));if(a==='splash')return -Math.abs(Math.round(Math.sin(p.anim*9)*2));
+function furBob(p){if(p.state==='mood')return p.mb==='groom'?Math.floor(p.anim*8)%2:0;if(p.state!=='fur')return 0;const a=p.fact;
+  if(a==='hug')return p._mk==='play'?-Math.abs(Math.round(Math.sin(p.anim*8)*7)):p._mk==='treat'||p._mk==='food'?Math.floor(p.anim*12)%2:-Math.abs(Math.round(Math.sin(p.anim*10)*4));if(a==='splash')return -Math.abs(Math.round(Math.sin(p.anim*9)*2));
   if(a==='scratch')return Math.floor(p.anim*10)%2;if(a==='tv'&&p._laugh>0)return -Math.abs(Math.round(Math.sin(p.anim*14)*2));return 0;}
 function furLift(p){return Math.round((p._fl!=null?p._fl:furTarget(p))+furBob(p));}
 const furSleepX=p=>Math.max(p.room==='cati'?1.5:1,!S.ev&&p.state==='sleep'&&onFur(p)?BAL.FUR_SLEEP_GAIN:1);
@@ -1141,25 +1144,26 @@ const furKeep=p=>!!onFur(p);
 // ---- sulking: gentle, short, always fixable
 function hideSpot(p){if(p.room==='cati'&&hasF('tent')&&spotFree('tent','in',p))return ['tent','in'];if(hasF('sofa')&&spotFree('sofa','hide',p))return ['sofa','hide'];return null;}
 function attAt(p){if(p.attAt==null)p.attAt=S.gm;return Math.max(p.attAt,p.lastPetT||0);}
+// shy and fussy pets sulk sooner, calm ones later, playful/energetic/social ones only when really unhappy (and never just for being ignored)
+const MOOD_T={utangac:[45,.6],nazli:[45,.6],sakin:[25,1.6],enerjik:[20,0],oyuncu:[20,0],sosyal:[20,0]};
 function sulkWhy(p){
-  if(hab(p)!=='floor'||S.tut<99||!alive(p)||p.sick||p.hunger<30||p.energy<20||S.gm<(p.sulkCD||0))return null;
-  if(!(p.kind==='cat'||p.trait==='utangac'||p.trait==='nazli'))return null;
-  if(p.happy<BAL.SULK_HAPPY)return 'sad';
-  if(S.gm-attAt(p)>BAL.SULK_IGNORE&&p.happy<BAL.SULK_IGNORE_HAPPY&&p.sulkDay!==dayIdx())return 'ignored';return null;}
+  if(S.tut<99||!alive(p)||p.sick||p.hunger<30||p.energy<20||S.gm<(p.sulkCD||0))return null;const [th,ig]=MOOD_T[p.trait]||[BAL.SULK_HAPPY,1];
+  if(p.happy<th)return 'sad';
+  if(ig&&S.gm-attAt(p)>BAL.SULK_IGNORE*ig&&p.happy<BAL.SULK_IGNORE_HAPPY&&p.sulkDay!==dayIdx())return 'ignored';return null;}
 function furHide(p){const hs=hideSpot(p);if(!hs)return false;const [k,sk]=hs,s=FURN[k].spots[sk];if(sulkWhy(p)==='ignored')p.sulkDay=dayIdx();
   p.fur=k;p.fsp=sk;bubble(p,'anger',2);const go=()=>{p.fur=k;p.fsp=sk;goTo(p,s.x,s.y,{fur:k,sp:sk,act:'hide'});};
   if(DECOR[k].room===p.room)go();else toRoom(p,DECOR[k].room,go);return true;}
 function furThink(p){
   if(S.tut<99||hab(p)!=='floor')return false;
-  if(sulkWhy(p)&&Math.random()<.6&&furHide(p))return true;
   if(tvOn()&&p.room==='salon'&&fpref(p,'tv')&&Math.random()<.5&&furGo(p,'tv'))return true;
   if(Math.random()<BAL.FUR_USE){const k=pickFur(p);if(k&&furGo(p,k))return true;}
   return false;}
 function furArrive(p,g){const s=hasF(g.fur)&&FURN[g.fur].spots[g.sp];
-  if(!s||S.pets.some(q=>q!==p&&q.fur===g.fur&&q.fsp===g.sp&&['fur','sleep','hide'].includes(q.state))){p.state='idle';p.timer=1;return;}
+  if(!s||S.pets.some(q=>q!==p&&q.fur===g.fur&&q.fsp===g.sp&&['fur','sleep','hide','mood'].includes(q.state))){p.state='idle';p.timer=1;return;}
   p.fur=g.fur;p.fsp=g.sp;p.x=s.x;p.y=s.y;const a=g.act,vis=p.room===S.view;
   p.dir=a==='tv'?(p.x<48?1:-1):s.dir;
   if(a==='sleep'){p.state='sleep';return;}
+  if(a==='mood'){moodBegin(p);return;}
   if(a==='hide'){p.state='hide';p.timer=BAL.SULK_MAX_S*(.7+Math.random()*.3);p._coax=0;p._hb=1;
     if(vis)blip(196,.15,'triangle',.05);
     if(!S.furHid&&vis){S.furHid=1;say(`${p.name} sana küstü ve saklandı! Onu iki kez sev ya da birlikte oyna, hemen barışırsınız.`,{urgent:true});}return;}
@@ -1170,13 +1174,15 @@ function furArrive(p,g){const s=hasF(g.fur)&&FURN[g.fur].spots[g.sp];
 // made up: a hop out in front, hearts, happier; no new sulk for a while
 function furOut(p){const k=p.fur,F=FURN[k]||FURN.sofa,oldTop=p.y-dims(p).h+furLift(p);const nx=k==='tent'?F.x+F.w/2+6:F.x+F.w+8,ny=k==='tent'?F.z+10:F.z+4;
   p.x=clamp(nx,16,146);p.y=clamp(ny,88,118);p._fl=Math.min(0,oldTop-(p.y-dims(p).h));p._peekT=0;p.fur=null;p.fsp=null;p.goal=null;}
-function furMakeUp(p){furOut(p);p.state='fur';p.fact='hug';p.timer=1.8;p.dir=p.x<80?1:-1;p.attAt=S.gm;p.sulkCD=S.gm+BAL.SULK_CD;p._coax=0;
+function furMakeUp(p,how){if(p.state==='hide')furOut(p);else{p.fur=null;p.fsp=null;p._toy=null;p.goal=null;}p._mk=how;p.mc=null;p.moodCD=S.gm+20;p.state='fur';p.fact='hug';p.timer=1.8;p.dir=hab(p)==='floor'?(p.x<80?1:-1):p.dir;p.attAt=S.gm;p.sulkCD=S.gm+BAL.SULK_CD;p._coax=0;
   p.happy=clamp(p.happy+12*tm(p,'petJoy'));bond(p,2);puffAt(p,'heart',3);bubble(p,'heart',2);toast(`${p.name} ile barıştınız!`);jingle([659,784,988,1318]);}
 function furUnhide(p){furOut(p);p.state='idle';p.timer=1+Math.random();p.sulkCD=S.gm+BAL.SULK_CD_SELF;p.happy=clamp(p.happy+3);bubble(p,'broken',1.5);}
 // called on every cuddle / play / treat / Flix job: brings a hiding pet out (cuddles: the second one); otherwise counts as attention
-function furCoax(p,how){if(!p)return false;if(p.state!=='hide'){if(['pet','play','treat'].includes(how))p.attAt=S.gm;return false;}
+function furCoax(p,how){if(!p)return false;
+  if(p.state==='mood'&&p.mc!=='b'){if(how==='treat')furMakeUp(p,how);else if(how!=='pet')moodEnd(p);return false;} // hungry / dirty: the matching care fixes it
+  if(p.state!=='hide'&&p.state!=='mood'){if(['pet','play','treat'].includes(how))p.attAt=S.gm;return false;}
   if(how==='pet'){p._coax=(p._coax||0)+1;if(p._coax<BAL.SULK_COAX){p._peekT=1.6;p._hb=2.5;bubble(p,'broken',1.6);toast(`${p.name} biraz yumuşadı. Bir kez daha sev!`);return true;}}
-  if(['pet','play','treat','food'].includes(how))furMakeUp(p);else furUnhide(p);return true;}
+  if(['pet','play','treat','food'].includes(how))furMakeUp(p,how);else if(p.state==='mood')moodEnd(p);else furUnhide(p);return true;}
 function furUpdate(p,dt){
   const tg=furTarget(p);if(p._fl==null)p._fl=tg;else{p._fl+=(tg-p._fl)*Math.min(1,dt*8);if(Math.abs(tg-p._fl)<.4)p._fl=tg;}
   if(p._peekT>0)p._peekT-=dt;
@@ -1184,9 +1190,10 @@ function furUpdate(p,dt){
   if(p.state==='hide'){
     if(!onFur(p)){p.state='idle';p.timer=1;return true;}
     p.timer-=dt;p._hb-=dt;if(p._hb<=0){p._hb=3+Math.random()*2.5;p._peekT=1.1;bubble(p,'anger',1.6);if(vis)blip(220,.05,'triangle',.03);}
-    if(S.bowls[p.id]&&p.hunger<60){furMakeUp(p);return true;}
+    if(S.bowls[p.id]&&p.hunger<60){furMakeUp(p,'food');return true;}
     if(p.timer<=0||p.energy<12||p.sick||p.hunger<20)furUnhide(p);
     return true;}
+  if(p.state==='mood'){moodUpdate(p,dt,vis);return true;}
   if(p.state!=='fur')return false;
   const a=p.fact;p.timer-=dt;
   if(a==='tv'){if(p._laugh>0)p._laugh-=dt;else if(Math.random()<dt*.25){p._laugh=.8;if(vis)puffAt(p,Math.random()<.5?'heart':'note',1);}
@@ -1233,7 +1240,8 @@ function furFlix(dt,want){
   return false;}
 // ---- status line and panel hint
 function furStatus(p){
-  if(p.state==='hide')return p.fur==='tent'?'çadıra saklandı':'koltuğun arkasına saklandı';
+  if(p.state==='hide')return p.fur==='tent'?'trip atıyor: çadıra saklandı':'trip atıyor: koltuğun arkasına saklandı';
+  if(p.state==='mood')return moodStatus(p);
   if(p.state==='fur'&&p.fact==='hug')return 'barıştı, çok mutlu';
   if(!onFur(p))return null;const k=p.fur,sl=p.state==='sleep',a=p.fact;
   if(a==='tv'&&!sl)return 'televizyon izliyor';
@@ -1243,6 +1251,81 @@ function furStatus(p){
   if(k==='bench')return 'bankta oturuyor';if(k==='pool')return 'havuzda su sıçratıyor';
   if(k==='beanbag')return sl?'armut koltukta uyuyor':'armut koltukta keyif yapıyor';
   if(k==='tent')return sl?'çadırda uyuyor':'çadırda dinleniyor';return null;}
+// ---- moods ("trip atma"): what an unhappy pet does depends on WHY and on its species, as real pets do.
+// One small table, reused behaviours, the same care buttons fix them (hungry → Besle, dirty → Yıka, sulking → Sev twice / Oyna / Ödül).
+//  species      hungry (h)                  dirty (d)               sulking (b)
+//  cat          waits and meows at its bowl grooms over and over    climbs high (cat tree), hides in an enclosed spot (sofa, tent, box), turns its back
+//  dog          sits staring at its bowl    scratches               lies on its bed, head down, sighing (no eye contact)
+//  rabbit       waits at the bowl           grooms                  thumps a hind foot, then hides in a tunnel/box or turns its back ("bunny shun")
+//  hamster      waits at the bowl           grooms                  retreats into its tunnel/box nest and freezes
+//  hedgehog     waits at the bowl           grooms                  curls into a prickly ball
+//  fennec       waits at the bowl           grooms                  retreats into a den (tent, box) or turns its back
+//  squirrel     waits at the bowl           grooms                  climbs high, or turns its back
+//  red panda    waits at the bowl           grooms                  climbs high and curls up
+//  chameleon    waits at the bowl           grooms                  turns its back (and darkens: its colour already follows its mood)
+//  budgie, owl  waits at the feeder         preens                  fluffs up, turns away on the perch and goes quiet (no songs)
+//  fish, axolotl, shark  waits at the surface  hides near the bottom   hides behind the castle / plants
+//  turtle       waits at the front          withdraws into its shell withdraws into its shell
+//  snake, tarantula  waits at the front     hides under the rock    hides under the rock
+// Tired pets give a grumpy yawn and go to bed (sleep is unchanged). A mood never costs anything and ends by itself after a short while.
+const MOOD={cat:{h:'bowl',d:'groom',b:['high','hide','back']},dog:{h:'bowl',d:'scratch',b:['sigh']},rabbit:{h:'bowl',d:'groom',b:['thump','hide']},
+ hamster:{h:'bowl',d:'groom',b:['hide']},hedgehog:{h:'bowl',d:'groom',b:['curl']},fennec:{h:'bowl',d:'groom',b:['hide','back']},
+ squirrel:{h:'bowl',d:'groom',b:['high','back']},redpanda:{h:'bowl',d:'groom',b:['high','back']},chameleon:{h:'bowl',d:'groom',b:['back']},
+ bird:{h:'bowl',d:'groom',b:['back']},owl:{h:'bowl',d:'groom',b:['back']},fish:{h:'bowl',d:'hide',b:['hide']},axolotl:{h:'bowl',d:'hide',b:['hide']},
+ shark:{h:'bowl',d:'hide',b:['hide']},turtle:{h:'bowl',d:'curl',b:['curl']},snake:{h:'bowl',d:'hide',b:['hide']},tarantula:{h:'bowl',d:'hide',b:['hide']}};
+function moodThink(p){if(S.tut<99||p.sick||!alive(p)||S.gm<(p.moodCD||0))return false;const M=MOOD[p.kind]||{};
+  if(sleepy(p)){if(Math.random()<.5)bubble(p,'zzz',1.5);return false;}
+  if(p.hunger<30&&!S.bowls[p.id]&&Math.random()<.5)return moodStart(p,'h',M.h);
+  if(p.clean<30&&Math.random()<.4)return moodStart(p,'d',M.d);
+  if(sulkWhy(p)&&Math.random()<.6){for(const b of (M.b||['back']).slice().sort(()=>Math.random()-.5))if(moodStart(p,'b',b))return true;return moodStart(p,'b','back');}
+  return false;}
+function moodStart(p,c,b){const h=hab(p);let go=null;p._toy=null;p.mc=c;
+  if(c==='b'&&sulkWhy(p)==='ignored')p.sulkDay=dayIdx();
+  if(b==='hide'&&h==='floor'){if(c==='b'&&furHide(p))return true;const t=S.toys.find(o=>o.room===p.room&&(o.id==='box'||o.id==='tunnel'));if(!t)return false;p._toy=t.id;go=[t.x,t.y-7];}
+  else if(b==='high'){if(h!=='floor'||!hasF('cattree')||DECOR.cattree.room!==p.room||!spotFree('cattree','top',p))return false;const s=FURN.cattree.spots.top;
+    p.fur='cattree';p.fsp='top';p.mb=b;goTo(p,s.x,s.y,{fur:'cattree',sp:'top',act:'mood'});return true;}
+  else if(b==='sigh'){if(hasF('dogbed')&&DECOR.dogbed.room===p.room&&spotFree('dogbed','b',p)){const s=FURN.dogbed.spots.b;p.fur='dogbed';p.fsp='b';p.mb=b;goTo(p,s.x,s.y,{fur:'dogbed',sp:'b',act:'mood'});return true;}
+    go=p.room==='salon'?[BED.x+(Math.random()*12-6),BED.y]:p.room==='cati'?[BEDA.x+(Math.random()*12-6),BEDA.y]:null;}
+  else if(b==='bowl'){if(h==='floor'){if(p.room!=='salon'){p.mb=b;toRoom(p,'salon',()=>{if(!moodStart(p,c,b)){p.state='idle';p.timer=1;}});return true;}const [bx,by]=bowlPos(p);go=[bx+8+dims(p).w/2+2,by-2];}
+    else if(h==='tank')go=[TANK.x+8+Math.random()*12,TANK.y+8];else if(h==='terra')go=[TERRA.x+TERRA.w/2,TERRA.y+TERRA.h-2];else{go=[CAGE.x+CAGE.w-8,CAGE.perchY];p.out=false;}}
+  else if(b==='hide'){if(h==='tank')go=[S.toys.some(t=>t.id==='castle')?TANK.x+TANK.w-8:TANK.x+8,TANK.y+TANK.h-4];else if(h==='terra')go=[TERRA.x+TERRA.w-6,TERRA.y+TERRA.h-2];else return false;}
+  else if(h==='cage'&&p.out){go=perchPos(p);p.out=false;}
+  p.mb=b;p.fur=null;
+  if(go){if(h==='floor')goTo(p,go[0],go[1],{mood:b});else goAny(p,go[0],go[1],{mood:b});}else moodBegin(p);
+  return true;}
+function moodBegin(p){p.state='mood';p.timer={h:25,d:20,b:BAL.SULK_MAX_S}[p.mc]*(.7+Math.random()*.3);p._hb=.3;p._coax=0;p._mt=0;p.goal=null;
+  if(p.mb==='back'||p.mb==='thump'||p.mb==='high')p.dir=p.x<80?-1:1;
+  if(p._toy){const o=S.toys.find(t=>t.id===p._toy&&t.room===p.room);if(o)p.x=o.x;}
+  if(p.mb==='bowl'&&hab(p)==='floor')p.dir=-1;
+  const vis=p.room===S.view;if(vis&&p.mc==='b')blip(196,.15,'triangle',.05);
+  if(p.mc==='b'&&!S.furHid&&vis){S.furHid=1;say(`${p.name} trip atıyor! Onu iki kez sev ya da birlikte oyna, hemen barışırsınız.`,{urgent:true});}}
+function moodEnd(p){p.state='idle';p.timer=.3+Math.random();p.fur=null;p.fsp=null;p._toy=null;p.moodCD=S.gm+20;if(p.mc==='b'){p.sulkCD=S.gm+BAL.SULK_CD_SELF;bubble(p,'broken',1.5);}p.mc=null;}
+function moodUpdate(p,dt,vis){p.timer-=dt;p._hb-=dt;p._mt+=dt;
+  if(p._hb<=0){p._hb=3+Math.random()*2;bubble(p,p.mc==='h'?'bowl':p.mc==='d'?'drop':p.mb==='sigh'?'broken':'anger',1.6);
+    if(vis&&p.mc==='h'&&hab(p)!=='tank')blip(p.kind==='dog'?260:620,.06,'triangle',.03);}
+  if(p.mb==='thump'&&vis&&p._mt<1.5&&Math.random()<dt*10)puff(p.x-p.dir*6,p.y-1,'dirt',1,{vy:-10,g:60,t:.4,room:p.room});
+  if(p.mb==='scratch'&&vis&&Math.random()<dt*3)puff(p.x,p.y-dims(p).h*.6,'dirt',1,{vy:-6,g:40,t:.5,room:p.room});
+  if(p.mc==='h'&&(S.bowls[p.id]||p.hunger>=40)){moodEnd(p);p.timer=.1;return;}
+  if(p.mc==='d'&&p.clean>60){furMakeUp(p,'wash');return;}
+  if(p.sick||p.timer<=0||(p.mc==='b'&&p.energy<12))moodEnd(p);}
+function moodShake(p){if(p.state!=='mood')return 0;if(p.mb==='scratch'||(p.mb==='thump'&&p._mt<1.5&&Math.floor(p._mt*4)%2===0))return Math.round(Math.sin(p.anim*40));return 0;}
+// custom pictures: a prickly ball / a shell, and pets tucked behind plants or under the rock
+function moodDraw(p,s,x,y,w,hh,k){if(p.state!=='mood')return false;
+  if(p.mb==='curl'){const c=p.coat||{},B=c.B||'#6b4430',A=c.A||c.S||'#333c57',cx=Math.round(p.x),bw=Math.round(w*.32),bh=Math.round(hh*.55),by=Math.round(p.y);
+    for(let r=0;r<bh;r++){const ww=Math.round(Math.sqrt(1-((bh-r)/bh)**2)*bw);if(ww<1)continue;R(cx-ww-1,by-r-1,ww*2+2,1,INK);R(cx-ww,by-r-1,ww*2,1,r%3===1?A:B);}
+    R(cx-bw,by-1,bw*2,1,INK);if(p.kind==='hedgehog')for(let i=-bw+2;i<bw-1;i+=3)R(cx+i,by-bh-((i/3)&1),1,2,INK);return true;}
+  if(isBox(hab(p))&&p.mb==='hide'){ctx.globalAlpha=.4;drawSpr(ctx,s.rows,s.map,x,y,p.dir<0,k);ctx.globalAlpha=1;
+    if(hab(p)==='terra'){const T=TERRA;R(T.x+T.w-11,T.y+T.h-8,10,6,'#566c86');R(T.x+T.w-10,T.y+T.h-9,8,1,'#94b0c2');}
+    else{const T=TANK;[[T.x+5,10],[T.x+9,7],[T.x+T.w-7,12]].forEach(([xx,h2])=>{for(let i=0;i<h2;i++)R(xx+(i%3===0?1:0),T.y+T.h-4-i,1,1,'#38b764');});}
+    return true;}
+  return false;}
+function moodStatus(p){const b=p.mb,h=hab(p);
+  if(p.mc==='h')return h==='floor'?'mamasının başında bekliyor':h==='tank'?'yüzeyde mama bekliyor':'mama bekliyor';
+  if(p.mc==='d')return b==='scratch'?'kaşınıp duruyor':b==='hide'?'dipte durgun bekliyor':b==='curl'?'kabuğuna çekildi':h==='cage'?'tüylerini didikleyip duruyor':'telaşla yalanıp duruyor';
+  return 'trip atıyor: '+({high:'en tepeye çıktı',back:'sırtını döndü',thump:'ayağını yere vurdu',sigh:'yatağında iç çekiyor',
+    curl:p.kind==='turtle'?'kabuğuna çekildi':'top gibi kıvrıldı',hide:h==='tank'?'bitkilerin arasına saklandı':h==='terra'?'taşın altına saklandı':'yuvasına saklandı'}[b]||'sırtını döndü');}
+function moodHint(p){if(p.mc==='h')return 'Karnı acıktı. Besle\'ye bas.';if(p.mc==='d')return 'Biraz kirlendi. Yıka\'ya bas.';
+  return hab(p)==='tank'?'Küsmüş! Ödül ver ya da birlikte oyna.':'Küsmüş! Onu sev ya da birlikte oyna.';}
 // ---- drawing (in depth order with the pets; see render)
 const QQ=(c,x,y)=>(a,b,w,h,col)=>{c.fillStyle=col;c.fillRect(x+a,y+b,w,h);};
 const INK='#1a1c2c';
@@ -1324,7 +1407,7 @@ function furShop(){let h='<h3>Mobilya</h3><p class="note" style="margin:0 0 4px"
   Object.entries(DECOR).filter(([k,d])=>d.fur).sort((x,y)=>x[1].lv-y[1].lv).forEach(([k,d])=>{const owned=S.decor.includes(k),lock=S.level<d.lv&&!owned,noRoom=!roomOpen(d.room);
     h+=shopItem(furImg(k),d.n,`${d.d} (${ROOMS[d.room].n})`,d.p,'d:'+k,owned||lock||noRoom||S.coins<d.p,owned?'Evde':lock?lockLbl(d.lv):noRoom?`<img src="${IC.lock}" alt=""> ${ROOMS[d.room].n}`:null);});
   return h;}
-if(!NATIVE)setTimeout(()=>{if(window.__paty)Object.assign(window.__paty,{FURN,FPREF,furGo,furHide,furCoax,sulkWhy,onFur,tvOn,tvSwitch,furTap,furFixToys,furLift,updatePet,think,offlineBrain,normalizePets});},0);
+if(!NATIVE)setTimeout(()=>{if(window.__paty)Object.assign(window.__paty,{FURN,FPREF,MOOD,moodStart,moodThink,furGo,furHide,furCoax,sulkWhy,onFur,tvOn,tvSwitch,furTap,furFixToys,furLift,updatePet,think,offlineBrain,normalizePets});},0);
 setTimeout(()=>{if(S)furFixToys();},0);
 function drawGarden(t){
   const sky=skyCol();R(0,0,160,60,sky);
@@ -1366,17 +1449,18 @@ function drawPet(p,t){
   let f='A';if(p.state==='sleep')f='Z';else if(h==='cage'&&(p.out||p.state==='leaving'))f=Math.floor(p.anim*12)%2?'B':'A';
   else if(moving||isBox(h))f=Math.floor(p.anim*(isBox(h)?(h==='terra'&&!moving?0:4):8))%2?'B':'A';
   else if(p.state==='toy'&&p.toyRef&&p.toyRef.id==='wheel')f=Math.floor(p.anim*12)%2?'B':'A';
-  const s=petSpr(p,f),w=s.rows[0].length*k,hh=s.rows.length*k;let yoff=0,sx=0;
+  let yoff=0,sx=0;
   if(p.state==='social'&&p.partner==='love'||p.state==='treat'||(p.state==='toy'&&p.kind!=='cat'&&!(p.toyRef&&p.toyRef.id==='wheel')))yoff=-Math.abs(Math.round(Math.sin(p.anim*10)*4));
   if(p.state==='care'&&p.hop)yoff=-Math.round(p.hop*12);
   if(p.state==='eat'||p.state==='dig')yoff=Math.floor(p.anim*6)%2;
   if(p.state==='social'&&p.partner==='fight')sx=Math.round(Math.sin(p.anim*40));
   if(h==='tank')yoff=Math.round(Math.sin(p.anim*2)*1);
-  const fl=h==='floor'?furLift(p):0;yoff+=fl; // furni
+  const fl=furLift(p);yoff+=fl;sx+=moodShake(p);if(p.state==='mood'&&p.mb==='sigh')f='Z'; // furni
+  const s=petSpr(p,f),w=s.rows[0].length*k,hh=s.rows.length*k;
   const x=Math.round(p.x-w/2+sx),y=Math.round(p.y-hh+yoff);
   if(p.state==='gone_out')ctx.globalAlpha=Math.max(0,p.timer/1.6);
   if((h==='floor'&&Math.abs(fl)<2)||(h==='cage'&&p.out)){ctx.fillStyle='rgba(26,28,44,.3)';const sy=h==='cage'?Math.min(118,p.y+40):p.y;ctx.fillRect(Math.round(p.x-w/2+3),Math.round(sy),Math.max(2,w-6),2);}
-  drawSpr(ctx,s.rows,s.map,x,y,p.dir<0,k);
+  if(!moodDraw(p,s,x,y,w,hh,k))drawSpr(ctx,s.rows,s.map,x,y,p.dir<0,k);
   if(p.sick&&p.state!=='sleep'){ctx.fillStyle='rgba(56,183,100,.25)';ctx.fillRect(x,y,w,hh);}
   ctx.globalAlpha=1;
   const bd=p.room==='cati'?BEDA:BED;
@@ -1515,7 +1599,7 @@ const pimg={};function pIcon(p,z){const coat=p.kind==='chameleon'?chamCoat(p):p.
 const fmtH=m=>{m=Math.max(0,m);const h=Math.floor(m/60),mm=Math.floor(m%60);return h>0?`${h} sa ${mm} dk`:`${mm} dk`;};
 // What the pet needs right now + bond progress, so the panel tells the player what to do next.
 function petHint(p){
-  if(p.state==='hide')return 'Küsmüş! Onu sev ya da birlikte oyna.';
+  if(p.state==='hide'||p.state==='mood')return moodHint(p);
   if(p.sick)return 'Hasta görünüyor. İlaç ver.';
   if(p.state==='sleep')return 'Uyuyor. Uyanınca oynamak isteyecek.';
   const n=[[p.hunger,'Karnı acıktı. Besle\'ye bas.'],[p.clean,'Biraz kirlendi. Yıka\'ya bas.'],[p.happy,'Canı sıkılıyor. Oyna\'ya bas.'],[p.energy,'Uykusu geldi. Uyut\'a bas.']].sort((a,b)=>a[0]-b[0])[0];
