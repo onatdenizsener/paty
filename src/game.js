@@ -1633,7 +1633,7 @@ function renderAdopt(){
       <small>${rarBadge(a.rar)}<br>${TR[a.trait].n} · ${coinImg} ${priceOf(a)}</small></div>`).join('')}</div>
     <div class="foot">${n>=mx?'<button class="c3" disabled>Evde yer yok, yenileme kapalı</button>':shFreeLeft()>0?`<button class="c3" data-ad="reroll" disabled>Ücretsiz yenileme: ${fmtH(shFreeLeft())}</button>`:'<button class="c3" data-ad="reroll">Barınağı yenile · Ücretsiz</button>'}</div>
     <p class="note">Gelme olasılıkları: Yaygın %70 · Sıradışı %22 · Nadir %7 · Efsanevi %1</p>
-    <p class="note">${tr('Yeni dostlar kendiliğinden gelir; barınağı birkaç saatte bir ücretsiz yenileyebilirsin.')} ${tr('Barınak hiçbir zaman altın ya da elmasla yenilenmez. Sahiplenirken kimi aldığını her zaman görürsün.')}</p>
+    <p class="note"><span>Yeni dostlar kendiliğinden gelir; barınağı birkaç saatte bir ücretsiz yenileyebilirsin.</span> <span>Barınak hiçbir zaman altın ya da elmasla yenilenmez. Sahiplenirken kimi aldığını her zaman görürsün.</span></p>
     <p class="note">Kedi ve köpeğin yanında, seviyen arttıkça hamster, balık, kuş, tavşan ve sincap da gelir. Egzotik türler mağazadaki Egzotik dükkanda.</p>`;
 }
 function candStep(B){const sp=SP[A.kind];A.cands.forEach(c=>seeAlbum(c.kind,c.breed));
