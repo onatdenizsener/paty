@@ -16,9 +16,9 @@ window.FLIX_ADS_CONFIG = {
     IOS_REWARDED: 'ca-app-pub-9939733946730095/1391454661',        // ca-app-pub-XXXXXXXXXXXXXXXX/XXXXXXXXXX (with /)
     IOS_INTERSTITIAL: 'ca-app-pub-9939733946730095/6237633416',
     IOS_BANNER: '',
-    ANDROID_APP_ID: '',                                            // AdMob Android app "Paty" (with ~); tools/android_setup.py writes it into the manifest
-    ANDROID_REWARDED: '',
-    ANDROID_INTERSTITIAL: '',
+    ANDROID_APP_ID: 'ca-app-pub-9939733946730095~5907508073',                                          // AdMob Android app "Paty" (with ~); tools/android_setup.py writes it into the manifest
+    ANDROID_REWARDED: 'ca-app-pub-9939733946730095/2494876679',
+    ANDROID_INTERSTITIAL: 'ca-app-pub-9939733946730095/4359777630',
     ANDROID_BANNER: ''
   },
   bannerEnabled: false,
