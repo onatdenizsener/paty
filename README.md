@@ -4,6 +4,7 @@ Retro piksel evcil hayvan oyunu (Flix Toys). Oyuncu barınaktan ilk kedisini ya 
 
 - Web demo: `index.html` (GitHub Pages'te açılır, satın alma ve reklamlar demo olarak işaretli)
 - iOS: `app/` (Capacitor 8, `com.flixtoys.paty`, yalnızca iPhone, dikey)
+- Android: aynı `app/` (Google Play, `com.flixtoys.paty`, dikey). Play Console uygulama kimliği 4974423669756301317 (Flix Toys Official kurumsal hesabı)
 
 ## Dosyalar
 | Yol | İçerik |
@@ -144,6 +145,16 @@ Yükleme 15-25 dakika sürer. Build, 10-30 dakika sonra TestFlight'ta görünür
   - app-ads.txt: `google.com, pub-9939733946730095, DIRECT, f08c47fec0942fa0` satırı App Store'daki geliştirici web sitesinin (pazarlama linki https://www.flixgamestudios.com) kökünde olmalı: https://www.flixgamestudios.com/app-ads.txt
   - AdMob > Engelleme denetimleri > İçerik: en yüksek reklam içerik derecesi **G**.
 - **GitHub Pages:** Settings > Pages > Branch: `main` / root. Gizlilik ve destek linkleri buna bağlı.
+
+## Android / Google Play (10 Aralık 2026)
+- Derleme: `android-` ile başlayan bir dala push → `.github/workflows/android.yml`: debug APK, sürüm paketi (.aab), Android 15 emülatöründe açılış testi; çıktılar `android-out` dalına yazılır. Sürüm adı `app/VERSION_ANDROID`, sürüm kodu = çalıştırma sayısı + 100.
+- İmza: Paty'nin kendi yükleme anahtarı (`paty-upload.jks`, takma ad `upload`) repoda YOK. Secret olarak `ANDROID_KEYSTORE_BASE64` + `ANDROID_KEYSTORE_PASSWORD` girilirse iş akışı paketi kendisi imzalar; girilmezse imzasız paket `jarsigner` ile imzalanır. Uygulama imzalamayı Google Play yapar.
+- `tools/android_setup.py`: AdMob Android uygulama kimliği (`ANDROID_APP_ID`, boşsa test), dikey ekran, tam ekran, ikon, bildirim ikonu `ic_stat_paty`, bildirim izni; tam zamanlı alarm izni (SCHEDULE_EXACT_ALARM) çıkarılır, hatırlatmalar için gerekmez.
+- Metinler Android'de "Google Play" der (satın alma notu, bildirim izni yolu).
+- Eksikler: Google Payments satıcı hesabı (olmadan uygulama içi ürünler açılamaz), AdMob'da Android "Paty" uygulaması ve reklam birimleri, mağaza girişi ve Uygulama içeriği beyanları.
+
+## Bildirimler (1.0.1 düzeltmesi)
+Hatırlatmalar eskiden yalnızca oyun arka plana geçerken kuruluyordu; iOS/Android web görünümünü o anda durdurduğu için kurulum çoğu zaman sisteme ulaşmıyordu, oyun her açılışta da hepsini siliyordu. Artık oyun açıkken 2 dakikada bir ve her dönüşte yenileniyor (açıkken en erken 20 dakika sonrasına, `BAL.NOTIF_OPEN_LEAD`), arka plana geçerken hemen tek çağrıyla kuruluyor. Telefon ayarlarından izin kapatılırsa oyundaki düğme de Kapalı olur. Test: `tests/regression.py notif-native`.
 
 ## Yasal linkler (Flix Toys ortak sayfaları)
 | | URL |
