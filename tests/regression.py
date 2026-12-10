@@ -549,6 +549,35 @@ def t_notif(b):
     g.close('notif')
 
 
+NOTIFY_MOCK = ("window.__nc=[];window.__perm=true;window.FlixNative={buy:()=>Promise.resolve(false),restore:()=>Promise.resolve([]),price:()=>null,"
+               "flush:()=>{},haptic:()=>{},notify:{permission:()=>Promise.resolve(window.__perm),check:()=>Promise.resolve(window.__perm),"
+               "schedule:(items,quick)=>{window.__nc.push({k:'s',n:items.length,quick:!!quick,min:items.length?Math.min(...items.map(i=>i.at))-Date.now():null});return Promise.resolve(true)},"
+               "cancel:()=>{window.__nc.push({k:'c'});return Promise.resolve()},clearShown:()=>{window.__nc.push({k:'x'});return Promise.resolve()}}};"
+               "window.__hid=false;Object.defineProperty(document,'hidden',{get:()=>window.__hid});")
+
+
+@test('notif-native')
+def t_notif_native(b):
+    """The bug "notifications on, nothing arrives": reminders were only scheduled on the way to the background, when the
+    web view is already being paused, and were cancelled on every return. Now they stay scheduled while the game is open."""
+    pets = [pet('cat', 'Boncuk', hunger=40, happy=30), pet('dog', 'Fındık', hunger=35, happy=28)]
+    g = Game(b, save(pets, hour=13, veteran=True, food=0, notif=True), native=True, extra=NOTIFY_MOCK); g.start(2500)
+    calls = g.ev("()=>window.__nc")
+    sch = [c for c in calls if c['k'] == 's']
+    ok(sch and sch[-1]['n'] > 0 and not sch[-1]['quick'], 'notif: reminders scheduled while the game is open (after start) %s' % calls)
+    ok(all(c['min'] is None or c['min'] >= 19 * 60000 for c in sch if not c['quick']), 'notif: while open, none sooner than 20 minutes')
+    ok(not any(c['k'] == 'c' for c in calls), 'notif: start does not cancel the reminders')
+    g.ev("()=>{window.__nc=[];window.__hid=true;document.dispatchEvent(new Event('visibilitychange'))}"); g.w(100)
+    calls = g.ev("()=>window.__nc")
+    ok(calls and calls[0]['k'] == 's' and calls[0]['quick'], 'notif: going to the background schedules at once (quick) %s' % calls)
+    g.ev("()=>{window.__nc=[];window.__hid=false;document.dispatchEvent(new Event('visibilitychange'))}"); g.w(300)
+    calls = g.ev("()=>window.__nc")
+    ok(not any(c['k'] == 'c' for c in calls) and any(c['k'] == 's' for c in calls), 'notif: coming back renews them instead of cancelling %s' % calls)
+    g.ev("()=>{window.__perm=false;window.__hid=true;document.dispatchEvent(new Event('visibilitychange'));window.__hid=false;document.dispatchEvent(new Event('visibilitychange'))}"); g.w(300)
+    ok(SV(g, 'S.notif') is False, 'notif: permission turned off in the phone settings -> Settings switch shows off')
+    g.close('notif-native')
+
+
 @test('balance')
 def t_balance(b):
     def shop(g):
@@ -1052,7 +1081,7 @@ def t_coins(b):
 
 
 
-TESTS = [t_suffix, t_night, t_days, t_days_once, t_sleepclose, t_careclose, t_bowl, t_search, t_kick, t_petspam, t_native, t_migration, t_gate, t_misc, t_notif, t_balance, t_interstitial, t_coins, t_furni]
+TESTS = [t_suffix, t_night, t_days, t_days_once, t_sleepclose, t_careclose, t_bowl, t_search, t_kick, t_petspam, t_native, t_migration, t_gate, t_misc, t_notif, t_notif_native, t_balance, t_interstitial, t_coins, t_furni]
 TESTS += [t_minigames]  # MINI GAMES
 with sync_playwright() as pw:
     b = pw.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])

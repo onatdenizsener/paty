@@ -11,7 +11,13 @@
     "preferredContentMode": "mobile",
     "allowsLinkPreview": false
   },
+  "android": {
+    "backgroundColor": "#12131f",
+    "allowMixedContent": false,
+    "captureInput": true,
+    "webContentsDebuggingEnabled": false
+  },
   "plugins": {
-    "LocalNotifications": { "iconColor": "#e22511" }
+    "LocalNotifications": { "smallIcon": "ic_stat_paty", "iconColor": "#e22511" }
   }
 }

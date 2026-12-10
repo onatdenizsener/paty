@@ -3,6 +3,7 @@
 const VERSION='1.0';
 const NATIVE=!!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform());
 const NAT=()=>window.FlixNative||null;
+const ANDROID=NATIVE&&window.Capacitor.getPlatform&&window.Capacitor.getPlatform()==='android';
 const haptic=ms=>{try{const n=NAT();if(n&&n.haptic)n.haptic(ms);}catch(e){}};
 // ================= LANGUAGES =================
 // The game is written in Turkish (default). Other languages translate the finished text: exact phrases and patterns
@@ -389,6 +390,7 @@ const BAL={
   NOTIF_HORIZON:72*60,      // how far ahead the reminders are planned
   NOTIF_WARN_LEAD:6*60,     // the gentle "misses you" reminder comes at least this long before a pet could wander off
   NOTIF_MAX_DAY:2,QUIET_FROM:21,QUIET_TO:8, // at most 2 reminders a day, none between 21:00 and 08:00
+  NOTIF_OPEN_LEAD:20,       // while the game is open, reminders are kept at least this many minutes ahead
   PET_GAP_MS:600,           // a pet counts one cuddle per 0.6 s (hearts still show for every tap)
   PET_HOUR_FULL:20,         // cuddles per pet per hour that give full joy, coins and task progress
   PET_LATE_JOY:.25,PET_COIN_CHANCE:.2,
@@ -2725,7 +2727,7 @@ document.getElementById('setBody').onclick=e=>{const lg=e.target.closest('[data-
   renderSet();refresh();save();};
 // ---- local notifications (app only): scheduled when the app goes to the background, cleared when it comes back ----
 function askNotif(fromSettings){const n=NAT();if(!n||!n.notify)return;
-  n.notify.permission().then(ok=>{S.notif=!!ok;if(!ok&&fromSettings)toast('Bildirim izni kapalı. iPhone Ayarlar > Paty > Bildirimler');save();if(document.getElementById('mSet').classList.contains('open'))renderSet();});}
+  n.notify.permission().then(ok=>{S.notif=!!ok;if(!ok&&fromSettings)toast(ANDROID?'Bildirim izni kapalı. Telefon Ayarlar > Uygulamalar > Paty > Bildirimler':'Bildirim izni kapalı. iPhone Ayarlar > Paty > Bildirimler');save();if(ok)scheduleNotifs();if(document.getElementById('mSet').classList.contains('open'))renderSet();});}
 // Reminders: kind words, never between QUIET_FROM and QUIET_TO, at most NOTIF_MAX_DAY a day. The plan comes from the same
 // simulation as the welcome-back catch-up, run ahead on a copy of the save. The "misses you" reminder is the warning a pet needs
 // before it may wander off while the game is closed; it is planned NOTIF_WARN_LEAD before that could happen.
@@ -2754,13 +2756,19 @@ function planNotifs(now){
   list.forEach(i=>{const d=new Date(i.at),k=d.getFullYear()+'-'+d.getMonth()+'-'+d.getDate();if((perDay[k]||0)>=BAL.NOTIF_MAX_DAY)return;
     if(chosen.some(c=>c.pet===i.pet&&c.pri===i.pri))return;perDay[k]=(perDay[k]||0)+1;chosen.push(i);});
   return chosen.sort((a,b)=>a.at-b.at);}
-function scheduleNotifs(){
+// lead: the soonest a reminder may come. While the game is open it is NOTIF_OPEN_LEAD, so nothing pops up during play;
+// the plan is renewed every 2 minutes, and on the way to the background (quick) the near ones are added too.
+function scheduleNotifs(quick){
   const n=NAT();if(!n||!n.notify||!S.notif||S.tut<99)return;
-  const now=Date.now(),plan=planNotifs(now);
+  const now=Date.now(),lead=quick?60000:BAL.NOTIF_OPEN_LEAD*60000,plan=planNotifs(now).filter(i=>i.at>now+lead);
   S.pets.forEach(p=>{p.notifWarnAt=0;});plan.forEach(i=>{if(i.pri===0){const p=S.pets.find(q=>q.id===i.pet);if(p)p.notifWarnAt=i.at;}});
   try{localStorage.setItem(KEY,saveJSON());}catch(e){}
-  n.notify.schedule(plan.map(i=>({at:i.at,title:tr(i.title),body:tr(i.body)})));
+  n.notify.schedule(plan.map(i=>({at:i.at,title:tr(i.title),body:tr(i.body)})),!!quick);
 }
+// the OS permission can be turned off outside the game: the Settings switch follows it
+function syncNotif(){const n=NAT();if(!S.started||!n||!n.notify||!S.notif||!n.notify.check)return;
+  n.notify.check().then(ok=>{if(ok)scheduleNotifs();else{S.notif=false;save();}});}
+if(NATIVE)setInterval(()=>{if(!document.hidden&&S.started)scheduleNotifs();},120000);
 // ---- legal ----
 // Flix Toys company-wide legal pages (open in the system browser). The OFL font licence and the plugin licences are also listed in the app.
 const LEGAL_LINKS=[
@@ -2793,7 +2801,7 @@ function openLegal(){
   lb.innerHTML=`<h4>Özet</h4>
   <p>Paty, Flix Toys tarafından geliştirilmiştir. Oyunda hesap açılmaz; ad, e-posta, konum gibi kişisel bilgiler istenmez. Oyun ilerlemen yalnızca cihazında saklanır.</p>
   <p><b>Reklamlar:</b> Google AdMob reklamları gösterilir. Kişiselleştirilmiş reklam için önce izin istenir; Avrupa'da tercihini Ayarlar > Gizlilik Seçenekleri'nden değiştirebilirsin.</p>
-  <p><b>Satın almalar:</b> Apple App Store üzerinden yapılır; ödeme bilgilerin bize ulaşmaz. Gerçek parayla rastgele ödül satılmaz: altın ve elmasla yalnızca seçtiğin şey doğrudan alınır, barınak yenilemesi ücretsizdir.</p>
+  <p><b>Satın almalar:</b> ${ANDROID?'Google Play üzerinden yapılır; ödeme bilgilerin bize ulaşmaz. Gerçek parayla rastgele ödül satılmaz: altın ve elmasla yalnızca seçtiğin şey doğrudan alınır, barınak yenilemesi ücretsizdir.':'Apple App Store üzerinden yapılır; ödeme bilgilerin bize ulaşmaz. Gerçek parayla rastgele ödül satılmaz: altın ve elmasla yalnızca seçtiğin şey doğrudan alınır, barınak yenilemesi ücretsizdir.'}</p>
   <p><b>Bildirimler:</b> İzin verirsen hatırlatmalar cihazında oluşturulur, hiçbir sunucuya gönderilmez.</p>
   <p><b>Çocuklar:</b> Paty genel kitleye yöneliktir, özellikle çocuklara yönelik değildir. Çocuklar için ebeveyn gözetimi önerilir. Bilerek çocuklardan kişisel veri toplamayız.</p>
   <h4>Belgeler</h4><div class="lk">${LEGAL_LINKS.map(([n,u])=>`<button class="dark" data-url="${u}">${n} <span>↗</span></button>`).join('')}</div>
@@ -2930,7 +2938,7 @@ function startMsgs(){
   LOAD_NOTE=null;
   if(S._backHome){S._backHome.slice().reverse().forEach(n=>say(`İyi haber! ${ek(n,'ı')} buldum, eve geri getirdim. Artık dostlar hiç kaybolmuyor; dolaşmaya çıksalar bile hep geri gelirler.`,{urgent:true}));delete S._backHome;}
 }
-bStart.onclick=()=>{S.started=true;titleEl.classList.add('hidden');blip(660,.06);setTimeout(()=>blip(990,.08),80);
+bStart.onclick=()=>{S.started=true;setTimeout(syncNotif,1500);titleEl.classList.add('hidden');blip(660,.06);setTimeout(()=>blip(990,.08),80);
   if(S.tut<99){if(S.tut===0)S.tut=1;if(S.tut>3&&!S.pets.length)S.tut=3;queueTut();}
   else{if(S._welcome){S._welcome.forEach(m=>say(m.text,m));delete S._welcome;}if(S.taskDay!==dayIdx())newDay(false);else{streakTick();weekTick();}
     if(S._migrated){delete S._migrated;say('Paty güncellendi! Yeni: Çatı katı, dekorlar, yeni oyuncaklar ve türler, Albüm, Başarılar, haftalık hedefler, giriş takvimi ve Yıldız Avı. Senin olan her şey yerinde duruyor. Görevler\'e bir bak, seni bekleyen ödüller olabilir!');}
@@ -2985,14 +2993,14 @@ function loop(now){
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
-window.addEventListener('pagehide',()=>{if(S.started){save();scheduleNotifs();}});
+window.addEventListener('pagehide',()=>{if(S.started){save();scheduleNotifs(true);}});
 document.addEventListener('visibilitychange',()=>{
-  if(document.hidden){if(S.started){save();scheduleNotifs();}}
-  else{const n=NAT();if(n&&n.notify)n.notify.cancel();
-    if(S.started){const w=catchUp();if(w){w.forEach(m=>say(m.text,m));delete S._bad;}last=performance.now();refresh();save();}else S.lastTs=Date.now();}
+  if(document.hidden){if(S.started){save();scheduleNotifs(true);}}
+  else{const n=NAT();if(n&&n.notify&&n.notify.clearShown)n.notify.clearShown();
+    if(S.started){const w=catchUp();if(w){w.forEach(m=>say(m.text,m));delete S._bad;}last=performance.now();refresh();save();syncNotif();}else S.lastTs=Date.now();}
 });
 // purchases approved before the game was ready, and "No Ads" on a reinstall
-if(NATIVE){const n=NAT();if(n&&n.flush)n.flush();if(S.noAds&&window.FlixAds)window.FlixAds.setAdsRemoved(true);if(n&&n.notify)n.notify.cancel();}
+if(NATIVE){const n=NAT();if(n&&n.flush)n.flush();if(S.noAds&&window.FlixAds)window.FlixAds.setAdsRemoved(true);if(n&&n.notify&&n.notify.clearShown)n.notify.clearShown();setTimeout(syncNotif,3000);}
 setTimeout(()=>document.getElementById('splash').classList.add('out'),1300);
 // ================= ACCESSIBILITY, LEGIBILITY, LOCALE (fix-ui) =================
 // VoiceOver names and roles, dialogs (focus in and back, Escape), 44 pt hit areas (CSS), reduced motion, larger text,

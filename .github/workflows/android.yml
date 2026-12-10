@@ -1,0 +1,109 @@
+# Paty for Android (Google Play). Runs on a push to a branch whose name starts with "android-" (the Actions API is not
+# reachable from Claude's sessions, so a push starts it). It:
+#   1. builds the game and the Android project (Capacitor 8, com.flixtoys.paty, portrait),
+#   2. builds a debug APK (to install on a phone) and the release bundle (.aab) for Google Play,
+#   3. opens the APK on an Android 15 emulator: fails if the app crashes, takes screenshots,
+#   4. pushes paty-debug.apk, the bundle, the screenshots and the console log to the branch "android-out".
+# Signing: with the secrets ANDROID_KEYSTORE_BASE64 + ANDROID_KEYSTORE_PASSWORD (+ ANDROID_KEY_ALIAS, default "upload")
+# the bundle is signed with the Paty upload key (paty-signed.aab). Without them it stays unsigned (paty-unsigned.aab)
+# and is signed with the upload key outside GitHub before it goes to Play Console.
+# Version: app/VERSION_ANDROID ("1.0"), version code = run number + 100.
+name: Android
+run-name: Paty Android ${{ github.ref_name }}
+on:
+  workflow_dispatch:
+  push:
+    branches: ['android-**']
+permissions:
+  contents: write
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 21 }
+      - name: Version
+        run: |
+          echo "APP_VERSION=$(cat VERSION_ANDROID | tr -d ' \n')" >> $GITHUB_ENV
+          echo "BUILD_NUMBER=$(( ${{ github.run_number }} + 100 ))" >> $GITHUB_ENV
+      - name: Game and Android project
+        run: |
+          set -e
+          pip install --quiet pillow
+          npm ci --no-audit --no-fund
+          python3 ../src/build.py
+          npm run build
+          [ -d android ] || npx cap add android
+          npx cap sync android
+          python3 tools/android_setup.py
+      - name: Debug APK
+        run: cd android && ./gradlew --no-daemon assembleDebug
+      - name: Release bundle
+        env:
+          KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KS_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          set -e
+          mkdir -p out
+          if [ -n "$KS" ]; then
+            JKS="$RUNNER_TEMP/upload.jks"; echo "$KS" | base64 -d > "$JKS"
+            (cd android && ./gradlew --no-daemon bundleRelease -Pandroid.injected.signing.store.file="$JKS" -Pandroid.injected.signing.store.password="$KS_PASS" -Pandroid.injected.signing.key.alias="${KS_ALIAS:-upload}" -Pandroid.injected.signing.key.password="$KS_PASS")
+            rm -f "$JKS"; cp android/app/build/outputs/bundle/release/*.aab out/paty-signed.aab
+          else
+            (cd android && ./gradlew --no-daemon bundleRelease)
+            cp android/app/build/outputs/bundle/release/*.aab out/paty-unsigned.aab
+          fi
+          cp android/app/build/outputs/apk/debug/*.apk out/paty-debug.apk
+          echo "Paty $APP_VERSION (code $BUILD_NUMBER), commit $GITHUB_SHA" > out/INFO.txt
+          ls -la out
+      - name: Allow the emulator to use hardware acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Open the game on an emulator
+        id: emu
+        continue-on-error: true
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          working-directory: app
+          script: bash tools/android_smoke.sh
+      - name: Publish to the branch android-out
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EMU: ${{ steps.emu.outcome }}
+        run: |
+          P="$RUNNER_TEMP/pub"; rm -rf "$P"; mkdir -p "$P"
+          cp out/* "$P/" 2>/dev/null || true
+          echo "emulator test: $EMU" >> "$P/INFO.txt"
+          if [ -d smoke ]; then
+            python3 - "$P" <<'PY'
+          import glob, os, sys
+          from PIL import Image
+          for f in sorted(glob.glob('smoke/*.png')):
+              im = Image.open(f).convert('RGB'); w = 540; im = im.resize((w, im.height * w // im.width), Image.LANCZOS)
+              im.save(os.path.join(sys.argv[1], os.path.basename(f)[:-4] + '.jpg'), quality=82)
+          PY
+            cp smoke/console.txt "$P/" 2>/dev/null || true
+          fi
+          cd "$P" && git init -q -b android-out && git add -A
+          git -c user.name="github-actions" -c user.email="github-actions@users.noreply.github.com" commit -q -m "Paty Android $APP_VERSION ($BUILD_NUMBER), emulator: $EMU"
+          git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" android-out
+      - name: Emulator result
+        if: steps.emu.outcome != 'success'
+        run: echo "::error::The emulator test failed (see android-out/console.txt)"; exit 1

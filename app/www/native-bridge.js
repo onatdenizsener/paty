@@ -94,25 +94,36 @@
     H.impact({style: ms >= 80 ? 'HEAVY' : ms >= 25 ? 'MEDIUM' : 'LIGHT'}).catch(() => {});
   }
 
-  // Local notifications: the game schedules a few reminders when it goes to the background and cancels them when it comes back.
+  // Local notifications. The game keeps the reminders scheduled while it is open (every 2 minutes and after each return),
+  // not only when it goes to the background: iOS and Android pause the web view right after it is hidden, so a schedule
+  // that starts then often never reached the system and no reminder came (the "notifications on but nothing arrives" bug).
+  // Ids 100..105 are reused: scheduling an id again replaces the old reminder; the unused ids are cancelled after it.
   const LN = P.LocalNotifications;
+  const NID = [100, 101, 102, 103, 104, 105];
+  let granted = null;
+  async function check() { try { const p = await LN.checkPermissions(); granted = p.display === 'granted'; } catch (e) { granted = false; } return granted; }
   const notify = LN ? {
     async permission() {
-      try { let p = await LN.checkPermissions(); if (p.display === 'prompt' || p.display === 'prompt-with-rationale') p = await LN.requestPermissions(); return p.display === 'granted'; }
-      catch (e) { return false; }
+      try { let p = await LN.checkPermissions(); if (p.display === 'prompt' || p.display === 'prompt-with-rationale') p = await LN.requestPermissions(); granted = p.display === 'granted'; return granted; }
+      catch (e) { granted = false; return false; }
     },
-    async schedule(items) {
+    check,
+    // quick: the app is going to the background, use the last known permission and send a single call first.
+    async schedule(items, quick) {
       try {
-        const p = await LN.checkPermissions(); if (p.display !== 'granted') return;
-        await this.cancel();
-        const list = (items || []).filter(i => i.at > Date.now() + 60000).slice(0, 6)
-          .map((i, k) => ({id: 100 + k, title: i.title, body: i.body, schedule: {at: new Date(i.at), allowWhileIdle: true}}));
+        if (!quick || granted === null) await check();
+        if (!granted) return false;
+        const list = (items || []).filter(i => i.at > Date.now() + 30000).slice(0, NID.length)
+          .map((i, k) => ({id: NID[k], title: i.title, body: i.body, smallIcon: 'ic_stat_paty', iconColor: '#e22511',
+            schedule: {at: new Date(i.at), allowWhileIdle: true}}));
         if (list.length) await LN.schedule({notifications: list});
-      } catch (e) { console.warn('notify', e); }
+        const rest = NID.slice(list.length).map(id => ({id}));
+        if (rest.length) await LN.cancel({notifications: rest});
+        return true;
+      } catch (e) { console.warn('notify', e); return false; }
     },
-    async cancel() {
-      try { const r = await LN.getPending(); if (r.notifications && r.notifications.length) await LN.cancel({notifications: r.notifications.map(n => ({id: n.id}))}); } catch (e) {}
-    }
+    async cancel() { try { await LN.cancel({notifications: NID.map(id => ({id}))}); } catch (e) {} },
+    async clearShown() { try { await LN.removeAllDeliveredNotifications(); } catch (e) {} }
   } : null;
 
   window.FlixNative = {
