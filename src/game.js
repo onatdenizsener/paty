@@ -389,6 +389,9 @@ const BAL={
   SEARCH_TRIES:4,SEARCH_CD:30, // search: tries per round (+1 with bond 3), wait after a round without luck
   NOTIF_HORIZON:72*60,      // how far ahead the reminders are planned
   NOTIF_WARN_LEAD:6*60,     // the gentle "misses you" reminder comes at least this long before a pet could wander off
+  NOTIF_FIRST:4*60,         // the first "let's play" reminder after the game is closed, whatever the pets need
+  NOTIF_DAYS:[1,2,3,5,7,10,14],NOTIF_EVENING:[18,30], // then one on the evening of these days of absence
+  NOTIF_GAP:3*60,           // those reminders keep this distance from any other
   NOTIF_MAX_DAY:2,QUIET_FROM:21,QUIET_TO:8, // at most 2 reminders a day, none between 21:00 and 08:00
   NOTIF_OPEN_LEAD:20,       // while the game is open, reminders are kept at least this many minutes ahead
   PET_GAP_MS:600,           // a pet counts one cuddle per 0.6 s (hearts still show for every tap)
@@ -2725,9 +2728,9 @@ document.getElementById('setBody').onclick=e=>{const lg=e.target.closest('[data-
   if(a==='legal'){openLegal();return;}
   if(!NATIVE)devAct(a,p);
   renderSet();refresh();save();};
-// ---- local notifications (app only): scheduled when the app goes to the background, cleared when it comes back ----
+// ---- local notifications (app only): kept scheduled while the game is open and renewed on the way to the background ----
 function askNotif(fromSettings){const n=NAT();if(!n||!n.notify)return;
-  n.notify.permission().then(ok=>{S.notif=!!ok;if(!ok&&fromSettings)toast(ANDROID?'Bildirim izni kapalı. Telefon Ayarlar > Uygulamalar > Paty > Bildirimler':'Bildirim izni kapalı. iPhone Ayarlar > Paty > Bildirimler');save();if(ok)scheduleNotifs();if(document.getElementById('mSet').classList.contains('open'))renderSet();});}
+  n.notify.permission().then(ok=>{S.notif=!!ok;if(!ok&&fromSettings)toast(ANDROID?'Bildirim izni kapalı. Telefon Ayarlar > Uygulamalar > Paty > Bildirimler':'Bildirim izni kapalı. iPhone Ayarlar > Paty > Bildirimler');save();if(ok){if(n.notify.hello)n.notify.hello(tr('Bildirimler açık'),tr('Dostların seni özleyince buradan haber vereceğiz.'));scheduleNotifs();}if(document.getElementById('mSet').classList.contains('open'))renderSet();});}
 // Reminders: kind words, never between QUIET_FROM and QUIET_TO, at most NOTIF_MAX_DAY a day. The plan comes from the same
 // simulation as the welcome-back catch-up, run ahead on a copy of the save. The "misses you" reminder is the warning a pet needs
 // before it may wander off while the game is closed; it is planned NOTIF_WARN_LEAD before that could happen.
@@ -2751,10 +2754,20 @@ function planNotifs(now){
   S.pets.forEach(p=>{const o=f[p.id];if(!o||!alive(p))return;
     if(o.wanderAt){const at=quietShift(o.wanderAt-BAL.NOTIF_WARN_LEAD*60000,true);if(at>now+60000)list.push({pri:0,at,pet:p.id,title:`${p.name} seni özledi`,body:'Vaktin olunca gelip biraz sevgi verir misin? Flix de burada.'});}
     if(o.hungryAt){const at=quietShift(o.hungryAt,false);if(at>now+60000)list.push({pri:1,at,pet:p.id,title:`${p.name} biraz acıktı`,body:'Uygun olduğunda mama koyabilirsin.'});}});
-  list.sort((a,b)=>a.pri-b.pri||a.at-b.at);
+  // Reminders that do not depend on the pets' needs. Flix feeds the pets while the player is away, so "hungry" is often days
+  // off or never comes, and every visit moves it on: a player who came back daily never got a single reminder (1.0.1).
+  const who=S.pets.filter(alive);
+  if(who.length){
+    const n0=who[0].name;
+    list.push({pri:2,at:quietShift(now+BAL.NOTIF_FIRST*60000,false),pet:null,title:`${n0} seninle oynamak istiyor`,body:'Kısa bir mola ver, birlikte oynayalım.'});
+    BAL.NOTIF_DAYS.forEach((dd,i)=>{const d=new Date(now);d.setDate(d.getDate()+dd);d.setHours(BAL.NOTIF_EVENING[0],BAL.NOTIF_EVENING[1],0,0);
+      list.push(i%2?{pri:2,at:d.getTime(),pet:null,title:`${who[i%who.length].name} seni özledi`,body:'Vaktin olunca gelip biraz sevgi verir misin? Flix de burada.'}
+        :{pri:2,at:d.getTime(),pet:null,title:'Bugünün görevleri hazır',body:'Kısa bir uğra, ödülleri birlikte toplayalım.'});});}
+  // the warning before a pet could wander off always has its place; the others are taken in order of time
+  list.sort((a,b)=>(a.pri>0)-(b.pri>0)||a.at-b.at);
   const perDay={},chosen=[];
   list.forEach(i=>{const d=new Date(i.at),k=d.getFullYear()+'-'+d.getMonth()+'-'+d.getDate();if((perDay[k]||0)>=BAL.NOTIF_MAX_DAY)return;
-    if(chosen.some(c=>c.pet===i.pet&&c.pri===i.pri))return;perDay[k]=(perDay[k]||0)+1;chosen.push(i);});
+    if(i.pri===2?chosen.some(c=>Math.abs(c.at-i.at)<BAL.NOTIF_GAP*60000):chosen.some(c=>c.pet===i.pet&&c.pri===i.pri))return;perDay[k]=(perDay[k]||0)+1;chosen.push(i);});
   return chosen.sort((a,b)=>a.at-b.at);}
 // lead: the soonest a reminder may come. While the game is open it is NOTIF_OPEN_LEAD, so nothing pops up during play;
 // the plan is renewed every 2 minutes, and on the way to the background (quick) the near ones are added too.

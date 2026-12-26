@@ -557,6 +557,11 @@ Tüm hakları saklıdır. || All rights reserved. || جميع الحقوق مح�
 600x || 600x || 600x || 600x || 600x || 600x
 # fix-core: new phrases (gentle wandering, parental gate, pet options, reminders, tutorial)
 Vaktin olunca gelip biraz sevgi verir misin? Flix de burada. || When you have a moment, come and give a little love? Flix is here too. || عندما يكون لديك وقت، هل تأتي وتمنحه بعض الحب؟ فليكس هنا أيضًا. || Quand tu as un moment, viens lui faire un câlin ? Flix est là aussi. || Wenn du Zeit hast, komm doch kurz kuscheln. Flix ist auch da. || Cuando tengas un momento, ¿vienes a darle un poco de cariño? Flix también está aquí.
+Kısa bir mola ver, birlikte oynayalım. || Take a short break and let's play together. || خذ استراحة قصيرة ولنلعب معًا. || Fais une petite pause, on joue ensemble ? || Mach eine kleine Pause und spiel mit uns. || Tómate un descanso y juguemos juntos.
+Bugünün görevleri hazır || Today's tasks are ready || مهام اليوم جاهزة || Les missions du jour sont prêtes || Die heutigen Aufgaben sind da || Las misiones de hoy están listas
+Kısa bir uğra, ödülleri birlikte toplayalım. || Drop by for a moment and let's collect the rewards together. || مرّ علينا قليلًا ولنجمع المكافآت معًا. || Passe un instant, on récupère les récompenses ensemble. || Schau kurz vorbei, wir sammeln die Belohnungen zusammen ein. || Pásate un momento y recojamos juntos los premios.
+Bildirimler açık || Notifications are on || الإشعارات مفعّلة || Notifications activées || Mitteilungen sind an || Las notificaciones están activadas
+Dostların seni özleyince buradan haber vereceğiz. || We'll let you know here when your pets miss you. || سنخبرك هنا عندما يشتاق إليك أصدقاؤك. || On te préviendra ici quand tes compagnons s'ennuieront de toi. || Hier sagen wir dir Bescheid, wenn deine Tiere dich vermissen. || Te avisaremos aquí cuando tus amigos te echen de menos.
 Uygun olduğunda mama koyabilirsin. || You can fill the bowl when it suits you. || يمكنك وضع الطعام عندما يناسبك. || Tu peux remplir la gamelle quand ça t'arrange. || Du kannst den Napf füllen, wenn es dir passt. || Puedes llenar el cuenco cuando te venga bien.
 üç || three || ثلاثة || trois || drei || tres
 dört || four || أربعة || quatre || vier || cuatro
@@ -989,6 +994,7 @@ Kaldığın yerden devam: (\d+) hakkın var\. || Carry on where you left off: $1
 (.+) eve döndü! Seni çok özlemiş\. Hadi ona mama koyalım\. || $1 is home! It missed you a lot. Let's fill its bowl. || عاد $1 إلى البيت! لقد اشتاق إليك كثيرًا. هيا نضع له الطعام. || $1 est rentré ! Tu lui as beaucoup manqué. Remplissons sa gamelle. || $1 ist zu Hause! Er hat dich sehr vermisst. Füllen wir seinen Napf. || ¡$1 está en casa! Te ha echado mucho de menos. Vamos a ponerle comida.
 (.+) Hakkın bitti\. Merak etme, güvende! (\d+) dk sonra yine bakabiliriz\. || $1 No tries left. Don't worry, it's safe! We can look again in $2 min. || $1 انتهت محاولاتك. لا تقلق، إنه بأمان! يمكننا البحث مجددًا بعد $2 دقيقة. || $1 Plus d'essais. Pas d'inquiétude, il est en sécurité ! On pourra rechercher dans $2 min. || $1 Keine Versuche mehr. Keine Sorge, er ist in Sicherheit! In $2 Min. können wir wieder suchen. || $1 No quedan intentos. ¡Tranquilo, está a salvo! Podemos volver a buscar en $2 min.
 Günlük mini oyun altını: (\d+)/(\d+) || Daily mini-game coins: $1/$2 || عملات الألعاب المصغرة اليومية: $1/$2 || Pièces de mini-jeux du jour : $1/$2 || Minispiel-Münzen heute: $1/$2 || Monedas de minijuegos de hoy: $1/$2
+(.+) seninle oynamak istiyor || $1 wants to play with you || $1 يريد اللعب معك || $1 veut jouer avec toi || $1 möchte mit dir spielen || $1 quiere jugar contigo
 (.+) seni özledi || $1 misses you || $1 يشتاق إليك || Tu manques à $1 || $1 vermisst dich || $1 te echa de menos
 (.+) biraz acıktı || $1 is a little hungry || $1 جائع قليلًا || $1 a un peu faim || $1 hat ein bisschen Hunger || $1 tiene un poco de hambre
 (\d+) gün (\d+) sa || $1 d $2 h || $1 يوم $2 س || $1 j $2 h || $1 T. $2 Std. || $1 d $2 h
