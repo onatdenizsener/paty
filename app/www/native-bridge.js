@@ -97,9 +97,11 @@
   // Local notifications. The game keeps the reminders scheduled while it is open (every 2 minutes and after each return),
   // not only when it goes to the background: iOS and Android pause the web view right after it is hidden, so a schedule
   // that starts then often never reached the system and no reminder came (the "notifications on but nothing arrives" bug).
-  // Ids 100..105 are reused: scheduling an id again replaces the old reminder; the unused ids are cancelled after it.
+  // Ids 100..115 are reused: scheduling an id again replaces the old reminder; the unused ids are cancelled after it.
   const LN = P.LocalNotifications;
-  const NID = [100, 101, 102, 103, 104, 105];
+  const NID = Array.from({length: 16}, (_, i) => 100 + i), HELLO = 99;
+  // iOS shows a notification without a sound unless one is named (an unknown name plays the phone's default sound)
+  const look = ios ? {sound: 'default'} : {smallIcon: 'ic_stat_paty', iconColor: '#e22511'};
   let granted = null;
   async function check() { try { const p = await LN.checkPermissions(); granted = p.display === 'granted'; } catch (e) { granted = false; } return granted; }
   const notify = LN ? {
@@ -114,7 +116,7 @@
         if (!quick || granted === null) await check();
         if (!granted) return false;
         const list = (items || []).filter(i => i.at > Date.now() + 30000).slice(0, NID.length)
-          .map((i, k) => ({id: NID[k], title: i.title, body: i.body, smallIcon: 'ic_stat_paty', iconColor: '#e22511',
+          .map((i, k) => ({id: NID[k], title: i.title, body: i.body, ...look,
             schedule: {at: new Date(i.at), allowWhileIdle: true}}));
         if (list.length) await LN.schedule({notifications: list});
         const rest = NID.slice(list.length).map(id => ({id}));
@@ -122,6 +124,8 @@
         return true;
       } catch (e) { console.warn('notify', e); return false; }
     },
+    // shown at once, also while the game is open: the player sees that notifications really work on this phone
+    async hello(title, body) { try { await LN.schedule({notifications: [{id: HELLO, title, body, ...look, foreground: true}]}); } catch (e) { console.warn('notify', e); } },
     async cancel() { try { await LN.cancel({notifications: NID.map(id => ({id}))}); } catch (e) {} },
     async clearShown() { try { await LN.removeAllDeliveredNotifications(); } catch (e) {} }
   } : null;
