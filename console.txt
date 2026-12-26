@@ -1,0 +1,61 @@
+12-26 11:00:11.728  1988  1988 E Capacitor/Console: File:  - Line 6 - Msg: Error injecting safe area CSS: TypeError: Cannot read properties of null (reading 'style')
+12-26 11:00:11.733  1988  1988 E Capacitor/Console: File:  - Line 6 - Msg: Error injecting safe area CSS: TypeError: Cannot read properties of null (reading 'style')
+12-26 11:00:11.735  1988  1988 E Capacitor/Console: File:  - Line 6 - Msg: Error injecting safe area CSS: TypeError: Cannot read properties of null (reading 'style')
+12-26 11:00:11.738  1988  1988 E Capacitor/Console: File:  - Line 6 - Msg: Error injecting safe area CSS: TypeError: Cannot read properties of null (reading 'style')
+12-26 11:00:12.076  1988  1988 I Capacitor/Console: File:  - Line 2781 - Msg: onscript loading complete
+12-26 11:00:12.084  1988  1988 I Capacitor/Console: File:  - Line 5876 - Msg: Create CdvPurchase...
+12-26 11:00:12.545  1988  1988 I Capacitor/Console: File:  - Line 350 - Msg: [object Object]
+12-26 11:00:12.550  1988  1988 I Capacitor/Console: File:  - Line 350 - Msg: [object Object]
+12-26 11:00:14.404  1988  1988 I Capacitor/Console: File:  - Line 350 - Msg: [object Object]
+12-26 11:00:14.404  1988  1988 I Capacitor/Console: File:  - Line 334 - Msg: undefined
+12-26 11:00:14.466  1988  1988 E Capacitor/Console: File:  - Line 331 - Msg: [object Object]
+12-26 11:00:14.467  1988  1988 I Capacitor/Console: File:  - Line 350 - Msg: [object Object]
+12-26 11:00:15.173  1988  1988 I Capacitor/Console: File:  - Line 334 - Msg: undefined
+12-26 11:00:15.281  1988  1988 W Capacitor/Console: File: https://localhost/native-bridge.js - Line 82 - Msg: store error [object Object]
+12-26 11:00:16.039  1988  1988 I Capacitor/Console: File:  - Line 334 - Msg: undefined
+12-26 11:00:16.039  1988  1988 I Capacitor/Console: File:  - Line 350 - Msg: [object Object]
+12-26 11:00:16.040  1988  1988 I Capacitor/Console: File:  - Line 350 - Msg: [object Object]
+12-26 11:00:18.919  1988  1988 I chromium: [INFO:CONSOLE(1123)] "The jsLoaded GMSG has been sent", source: https://googleads.g.doubleclick.net/mads/static/sdk/native/sdk-core-v40.html (1123)
+12-26 11:00:22.167  1988  1988 I chromium: [INFO:CONSOLE(1116)] "The jsLoaded GMSG has been sent", source: https://googleads.g.doubleclick.net/mads/static/mad/sdk/native/production/sdk-core-v40-impl.js?n=true&lv=sdk_20190107_RC02 (1116)
+12-26 11:00:39.344  1988  1988 I chromium: [INFO:CONSOLE(1123)] "The jsLoaded GMSG has been sent", source: https://googleads.g.doubleclick.net/mads/static/sdk/native/sdk-core-v40.html (1123)
+12-26 11:00:42.816  1988  1988 I chromium: [INFO:CONSOLE(572)] "Refused to get unsafe header "X-Afma-Gcache-IsGcacheHit"", source: https://imasdk.googleapis.com/admob/sdkloader/gma_vast_video_player_20261215_01.0/simid_player_core.js (572)
+12-26 11:00:42.816  1988  1988 I chromium: [INFO:CONSOLE(572)] "Refused to get unsafe header "X-Afma-Gcache-IsDownloaded"", source: https://imasdk.googleapis.com/admob/sdkloader/gma_vast_video_player_20261215_01.0/simid_player_core.js (572)
+12-26 11:00:42.817  1988  1988 I chromium: [INFO:CONSOLE(572)] "Refused to get unsafe header "X-Afma-Gcache-CachedBytes"", source: https://imasdk.googleapis.com/admob/sdkloader/gma_vast_video_player_20261215_01.0/simid_player_core.js (572)
+12-26 11:00:43.020  1988  1988 I chromium: [INFO:CONSOLE(572)] "Refused to get unsafe header "X-Afma-Gcache-IsGcacheHit"", source: https://imasdk.googleapis.com/admob/sdkloader/gma_vast_video_player_20261215_01.0/simid_player_core.js (572)
+12-26 11:00:43.021  1988  1988 I chromium: [INFO:CONSOLE(572)] "Refused to get unsafe header "X-Afma-Gcache-IsDownloaded"", source: https://imasdk.googleapis.com/admob/sdkloader/gma_vast_video_player_20261215_01.0/simid_player_core.js (572)
+12-26 11:00:43.021  1988  1988 I chromium: [INFO:CONSOLE(572)] "Refused to get unsafe header "X-Afma-Gcache-CachedBytes"", source: https://imasdk.googleapis.com/admob/sdkloader/gma_vast_video_player_20261215_01.0/simid_player_core.js (572)
+12-26 11:00:43.111  1988  1988 I chromium: [INFO:CONSOLE(572)] "Refused to get unsafe header "X-Afma-Gcache-IsGcacheHit"", source: https://imasdk.googleapis.com/admob/sdkloader/gma_vast_video_player_20261215_01.0/simid_player_core.js (572)
+12-26 11:00:43.129  1988  1988 I chromium: [INFO:CONSOLE(572)] "Refused to get unsafe header "X-Afma-Gcache-IsDownloaded"", source: https://imasdk.googleapis.com/admob/sdkloader/gma_vast_video_player_20261215_01.0/simid_player_core.js (572)
+12-26 11:00:43.133  1988  1988 I chromium: [INFO:CONSOLE(572)] "Refused to get unsafe header "X-Afma-Gcache-CachedBytes"", source: https://imasdk.googleapis.com/admob/sdkloader/gma_vast_video_player_20261215_01.0/simid_player_core.js (572)
+12-26 11:00:43.340  1988  1988 I chromium: [INFO:CONSOLE(572)] "Refused to get unsafe header "X-Afma-Gcache-IsGcacheHit"", source: https://imasdk.googleapis.com/admob/sdkloader/gma_vast_video_player_20261215_01.0/simid_player_core.js (572)
+12-26 11:00:43.393  1988  1988 I chromium: [INFO:CONSOLE(572)] "Refused to get unsafe header "X-Afma-Gcache-IsDownloaded"", source: https://imasdk.googleapis.com/admob/sdkloader/gma_vast_video_player_20261215_01.0/simid_player_core.js (572)
+12-26 11:00:43.394  1988  1988 I chromium: [INFO:CONSOLE(572)] "Refused to get unsafe header "X-Afma-Gcache-CachedBytes"", source: https://imasdk.googleapis.com/admob/sdkloader/gma_vast_video_player_20261215_01.0/simid_player_core.js (572)
+12-26 11:00:44.451  1988  1988 I Capacitor/Console: File:  - Line 334 - Msg: {"adUnitId":"ca-app-pub-9939733946730095/4359777630"}
+12-26 11:00:47.306  1988  1988 I Capacitor/Console: File:  - Line 334 - Msg: {"adUnitId":"ca-app-pub-9939733946730095/2494876679"}
+12-26 11:00:48.610  1988  1988 I chromium: [INFO:CONSOLE(572)] "Refused to get unsafe header "X-Afma-Gcache-IsGcacheHit"", source: https://imasdk.googleapis.com/admob/sdkloader/gma_vast_video_player_20261215_01.0/simid_player_core.js (572)
+12-26 11:00:48.610  1988  1988 I chromium: [INFO:CONSOLE(572)] "Refused to get unsafe header "X-Afma-Gcache-IsDownloaded"", source: https://imasdk.googleapis.com/admob/sdkloader/gma_vast_video_player_20261215_01.0/simid_player_core.js (572)
+12-26 11:00:48.611  1988  1988 I chromium: [INFO:CONSOLE(572)] "Refused to get unsafe header "X-Afma-Gcache-CachedBytes"", source: https://imasdk.googleapis.com/admob/sdkloader/gma_vast_video_player_20261215_01.0/simid_player_core.js (572)
+12-26 11:00:48.840  1988  1988 I chromium: [INFO:CONSOLE(572)] "Refused to get unsafe header "X-Afma-Gcache-IsGcacheHit"", source: https://imasdk.googleapis.com/admob/sdkloader/gma_vast_video_player_20261215_01.0/simid_player_core.js (572)
+12-26 11:00:48.840  1988  1988 I chromium: [INFO:CONSOLE(572)] "Refused to get unsafe header "X-Afma-Gcache-IsDownloaded"", source: https://imasdk.googleapis.com/admob/sdkloader/gma_vast_video_player_20261215_01.0/simid_player_core.js (572)
+12-26 11:00:48.841  1988  1988 I chromium: [INFO:CONSOLE(572)] "Refused to get unsafe header "X-Afma-Gcache-CachedBytes"", source: https://imasdk.googleapis.com/admob/sdkloader/gma_vast_video_player_20261215_01.0/simid_player_core.js (572)
+12-26 11:01:17.734  1988  1988 I Capacitor/Console: File:  - Line 2781 - Msg: onscript loading complete
+12-26 11:01:17.740  1988  1988 I Capacitor/Console: File:  - Line 5876 - Msg: Create CdvPurchase...
+12-26 11:01:17.745  1988  1988 I Capacitor/Console: File:  - Line 350 - Msg: [object Object]
+12-26 11:01:17.753  1988  1988 I Capacitor/Console: File:  - Line 350 - Msg: [object Object]
+12-26 11:01:17.793  1988  1988 I Capacitor/Console: File:  - Line 334 - Msg: undefined
+12-26 11:01:17.970  1988  1988 I Capacitor/Console: File:  - Line 350 - Msg: [object Object]
+12-26 11:01:18.010  1988  1988 E Capacitor/Console: File:  - Line 331 - Msg: [object Object]
+12-26 11:01:18.026  1988  1988 I Capacitor/Console: File:  - Line 350 - Msg: [object Object]
+12-26 11:01:18.028  1988  1988 I Capacitor/Console: File:  - Line 334 - Msg: undefined
+12-26 11:01:18.235  1988  1988 I Capacitor/Console: File:  - Line 334 - Msg: undefined
+12-26 11:01:18.236  1988  1988 I Capacitor/Console: File:  - Line 350 - Msg: [object Object]
+12-26 11:01:18.236  1988  1988 I Capacitor/Console: File:  - Line 350 - Msg: [object Object]
+12-26 11:01:18.484  1988  1988 W Capacitor/Console: File: https://localhost/native-bridge.js - Line 82 - Msg: store error [object Object]
+12-26 11:01:32.397  1988  1988 I chromium: [INFO:CONSOLE(572)] "Refused to get unsafe header "X-Afma-Gcache-IsGcacheHit"", source: https://imasdk.googleapis.com/admob/sdkloader/gma_vast_video_player_20261215_01.0/simid_player_core.js (572)
+12-26 11:01:32.397  1988  1988 I chromium: [INFO:CONSOLE(572)] "Refused to get unsafe header "X-Afma-Gcache-IsDownloaded"", source: https://imasdk.googleapis.com/admob/sdkloader/gma_vast_video_player_20261215_01.0/simid_player_core.js (572)
+12-26 11:01:32.397  1988  1988 I chromium: [INFO:CONSOLE(572)] "Refused to get unsafe header "X-Afma-Gcache-CachedBytes"", source: https://imasdk.googleapis.com/admob/sdkloader/gma_vast_video_player_20261215_01.0/simid_player_core.js (572)
+12-26 11:01:32.465  1988  1988 I chromium: [INFO:CONSOLE(572)] "Refused to get unsafe header "X-Afma-Gcache-IsGcacheHit"", source: https://imasdk.googleapis.com/admob/sdkloader/gma_vast_video_player_20261215_01.0/simid_player_core.js (572)
+12-26 11:01:32.465  1988  1988 I chromium: [INFO:CONSOLE(572)] "Refused to get unsafe header "X-Afma-Gcache-IsDownloaded"", source: https://imasdk.googleapis.com/admob/sdkloader/gma_vast_video_player_20261215_01.0/simid_player_core.js (572)
+12-26 11:01:32.465  1988  1988 I chromium: [INFO:CONSOLE(572)] "Refused to get unsafe header "X-Afma-Gcache-CachedBytes"", source: https://imasdk.googleapis.com/admob/sdkloader/gma_vast_video_player_20261215_01.0/simid_player_core.js (572)
+12-26 11:01:33.970  1988  1988 I Capacitor/Console: File:  - Line 334 - Msg: {"adUnitId":"ca-app-pub-9939733946730095/2494876679"}
+12-26 11:01:34.810  1988  1988 I Capacitor/Console: File:  - Line 334 - Msg: {"adUnitId":"ca-app-pub-9939733946730095/4359777630"}

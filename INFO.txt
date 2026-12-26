@@ -1,0 +1,2 @@
+Paty 1.0.2 (code 104), commit 4c66f95e163c253eb190e964858e820adade54d9
+emulator test: success
