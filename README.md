@@ -156,6 +156,8 @@ Yükleme 15-25 dakika sürer. Build, 10-30 dakika sonra TestFlight'ta görünür
 ## Bildirimler (1.0.1 düzeltmesi)
 Hatırlatmalar eskiden yalnızca oyun arka plana geçerken kuruluyordu; iOS/Android web görünümünü o anda durdurduğu için kurulum çoğu zaman sisteme ulaşmıyordu, oyun her açılışta da hepsini siliyordu. Artık oyun açıkken 2 dakikada bir ve her dönüşte yenileniyor (açıkken en erken 20 dakika sonrasına, `BAL.NOTIF_OPEN_LEAD`), arka plana geçerken hemen tek çağrıyla kuruluyor. Telefon ayarlarından izin kapatılırsa oyundaki düğme de Kapalı olur. Test: `tests/regression.py notif-native`.
 
+**1.0.2:** 1.0.1'den sonra da düzenli oynayan kimseye bildirim gitmiyordu: yalnızca "acıktı" ve "dolaşmaya çıkabilir" hatırlatmaları vardı, Flix yokken mama doldurduğu için ilki 1-3 gün sonraya düşüyor (ya da hiç kurulmuyor), her girişte de ileri kayıyordu. Artık ihtiyaçtan bağımsız hatırlatmalar var: çıkıştan 4 saat sonra (`BAL.NOTIF_FIRST`), sonra 1, 2, 3, 5, 7, 10 ve 14. günlerin akşamı 18:30 (`BAL.NOTIF_DAYS`). Günde en fazla 2 ve 21:00-08:00 sessizliği aynen geçerli. Bildirim açılınca hemen bir onay bildirimi gelir (`notify.hello`). iOS'ta bildirimler artık sesli. Testler: `notif-everyone`, `notif-bridge`.
+
 ## Yasal linkler (Flix Toys ortak sayfaları)
 | | URL |
 |---|---|
