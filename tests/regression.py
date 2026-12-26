@@ -556,6 +556,29 @@ NOTIFY_MOCK = ("window.__nc=[];window.__perm=true;window.FlixNative={buy:()=>Pro
                "window.__hid=false;Object.defineProperty(document,'hidden',{get:()=>window.__hid});")
 
 
+@test('notif-everyone')
+def t_notif_everyone(b):
+    """1.0.1 still sent nothing to a player who looks after the pets: the only reminders were "hungry" and "may wander off",
+    and Flix feeds the pets from the food stock, so the first one was 1-3 days away (or never) and moved on at every visit."""
+    for food in (0, 1, 3, 10, 50):
+        for bowl in (False, True):
+            for vet in (False, True):
+                for n in (1, 3):
+                    ps = [pet('cat', 'Pati%d' % i) for i in range(n)]
+                    g = Game(b, save(ps, hour=13, veteran=vet, food=food, notif=True, bowls={q['id']: True for q in ps} if bowl else {}), extra=NOTIFY_MOCK); g.start(200)
+                    # leave at different hours of the day: Date.now is what the plan starts from
+                    for hr in (9, 13, 16, 18, 20, 23, 3):
+                        r = g.ev("""(hr)=>{const R=Date.now;const d=new Date();d.setDate(d.getDate()+1);d.setHours(hr,10,0,0);const t=d.getTime();Date.now=()=>t;
+                          try{return __paty.planNotifs(t).map(i=>({h:(i.at-t)/36e5,hod:new Date(i.at).getHours(),day:new Date(i.at).toDateString()}))}finally{Date.now=R}}""", hr)
+                        days = {}
+                        for i in r: days[i['day']] = days.get(i['day'], 0) + 1
+                        limit = 4.1 if hr in (9, 13, 16) else 14.1  # evenings and nights wait for 08:00
+                        good = r and min(i['h'] for i in r) <= limit and max(i['h'] for i in r) > 24 * 9 and all(8 <= i['hod'] < 21 for i in r) and max(days.values()) <= 2 and len(r) <= 16
+                        if not good: ok(False, 'notif-everyone food %s bowl %s vet %s pets %s leave %02d:10 -> %s' % (food, bowl, vet, n, hr, r))
+                    g.ctx.close()
+    ok(True, 'notif-everyone: checked every combination')
+
+
 @test('notif-native')
 def t_notif_native(b):
     """The bug "notifications on, nothing arrives": reminders were only scheduled on the way to the background, when the
@@ -1081,7 +1104,25 @@ def t_coins(b):
 
 
 
-TESTS = [t_suffix, t_night, t_days, t_days_once, t_sleepclose, t_careclose, t_bowl, t_search, t_kick, t_petspam, t_native, t_migration, t_gate, t_misc, t_notif, t_notif_native, t_balance, t_interstitial, t_coins, t_furni]
+TESTS = [t_suffix, t_night, t_days, t_days_once, t_sleepclose, t_careclose, t_bowl, t_search, t_kick, t_petspam, t_native, t_migration, t_gate, t_misc, t_notif, t_notif_everyone, t_notif_native, t_balance, t_interstitial, t_coins, t_furni]
+
+@test('notif-bridge')
+def t_notif_bridge(b):
+    js = (ROOT / 'app' / 'www' / 'native-bridge.js').read_text(encoding='utf-8')
+    for plat in ('ios', 'android'):
+        c = b.new_context(); pg = c.new_page()
+        pg.evaluate("""(plat)=>{window.__c=[];const rec=k=>a=>{window.__c.push([k,JSON.parse(JSON.stringify(a||{}))]);return Promise.resolve({display:'granted'})};
+          window.Capacitor={isNativePlatform:()=>true,getPlatform:()=>plat,Plugins:{LocalNotifications:{checkPermissions:rec('check'),requestPermissions:rec('req'),schedule:rec('schedule'),cancel:rec('cancel'),removeAllDeliveredNotifications:rec('clear')}}};}""", plat)
+        pg.add_script_tag(content=js)
+        r = pg.evaluate("""async()=>{const n=window.FlixNative.notify,now=Date.now();await n.schedule(Array.from({length:12},(_,i)=>({at:now+(i+1)*36e5,title:'t'+i,body:'b'})),false);await n.hello('a','b');return window.__c}""")
+        sch = [x[1]['notifications'] for x in r if x[0] == 'schedule']
+        ok(len(sch) == 2 and len(sch[0]) == 12 and len({x['id'] for x in sch[0]}) == 12, 'bridge %s: all 12 reminders reach the phone' % plat)
+        ok((sch[0][0].get('sound') == 'default') == (plat == 'ios'), 'bridge %s: reminder sound' % plat)
+        ok(sch[1][0].get('foreground') is True and 'schedule' not in sch[1][0] and sch[1][0]['id'] not in {x['id'] for x in sch[0]}, 'bridge %s: confirmation shows at once, also while the game is open' % plat)
+        c.close()
+
+
+TESTS += [t_notif_bridge]
 TESTS += [t_minigames]  # MINI GAMES
 with sync_playwright() as pw:
     b = pw.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
